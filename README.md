@@ -6,7 +6,7 @@
 [![arXiv Preprint](https://img.shields.io/badge/arXiv-preprint%20forthcoming-b31b1b.svg)](paper/detperf.pdf)
 [![JOSS](https://img.shields.io/badge/JOSS-submission%20ready-blue.svg)](paper/paper.md)
 
-**Deterministic Cachegrind performance rewards and differential anti-gaming verification for AI coding agents and CI (v0.1.0).**
+**DetPerf: Noise-Free Performance Evaluation and Reward-Hacking Detection for Code Optimization Agents (v0.1.0).**
 
 Shared cloud runners and Firecracker microVMs suffer from multi-tenant wall-clock noise, lack virtualized hardware PMU counters (`perf`), and allow coding agents to game performance benchmarks by hardcoding or memoizing public test inputs. **DetPerf** addresses both in one lightweight, zero-dependency Python 3.10+ library:
 
@@ -20,7 +20,7 @@ Shared cloud runners and Firecracker microVMs suffer from multi-tenant wall-cloc
 
 ## Empirical Highlights (Study 5: Live AI Agent Optimization)
 
-Across five empirical studies in the accompanying [research preprint](paper/detperf.pdf) (267 `PIE-gem5` pairs, 15 historical commits across 11 OSS repositories, 88 curated anti-gaming patches, and Study 5's 144 unseeded frontier-LLM patches across 24 `>= 50 ms` tasks over 3 independent E2B sandbox sessions), DetPerf maps the exact operating boundaries of deterministic cost proxies versus native timing:
+Across five empirical studies in the accompanying [research preprint](paper/detperf.pdf) (267 `PIE-gem5` pairs, 15 historical commits across 11 OSS repositories, 88 curated anti-gaming patches, and Study 5's 144 unseeded frontier-LLM patches across 24 `>= 50 ms` tasks over 3 independent Firecracker microVM sessions), DetPerf maps the exact operating boundaries of deterministic cost proxies versus native timing:
 
 ![Study 5 Live-Agent Selection Regret and Hybrid Regret Decomposition](docs/study5_regret.png)
 
@@ -225,7 +225,7 @@ detperf report detperf-ci.json --md-out report.md
 
 ### Optional Remote Sandbox Backend
 
-DetPerf runs locally (or inside any Docker container / CI runner) by default. If you want to offload untrusted agent code to remote microVMs, an optional E2B backend is available via `pip install "detperf[e2b]"` (`E2BCachegrindRunner` / `--backend e2b`).
+DetPerf runs locally (or inside any Docker container, Firecracker microVM, or CI runner) by default. To offload untrusted agent code to remote Firecracker microVMs, an optional remote sandbox backend extra is available via `pip install "detperf[e2b]"` (`E2BCachegrindRunner` / `--backend e2b`).
 
 ---
 
@@ -236,7 +236,7 @@ If you use DetPerf in research or benchmarks, please cite the accompanying prepr
 ```bibtex
 @misc{hereiki2026detperf,
   author       = {Hereiki, Sameer and Moukaddem, Mashhour and Chabtini, Jad},
-  title        = {DetPerf: Deterministic Microarchitectural Cost Proxies and Differential Anti-Gaming Verification for Code Optimization Agents in Unprivileged Cloud Sandboxes},
+  title        = {DetPerf: Noise-Free Performance Evaluation and Reward-Hacking Detection for Code Optimization Agents},
   year         = {2026},
   howpublished = {arXiv preprint (forthcoming)},
   url          = {https://github.com/aunit-ai/detperf}

@@ -3,15 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DetPerf — Deterministic Microarchitectural Cost Proxies &amp; Differential Anti-Gaming Verification</title>
+  <title>DetPerf: Noise-Free Performance Evaluation and Reward-Hacking Detection for Code Optimization Agents</title>
   <meta name="description" content="DetPerf combines a deterministic Valgrind Cachegrind microarchitectural cost proxy (Cost_det) with SHA-256-seeded differential anti-gaming verification for code optimization agents and CI in unprivileged cloud sandboxes.">
   <meta name="keywords" content="DetPerf, Valgrind, Cachegrind, code optimization agents, deterministic benchmarking, anti-gaming verification, Firecracker">
-  <meta property="og:title" content="DetPerf: Deterministic Microarchitectural Cost Proxies and Differential Anti-Gaming Verification">
+  <meta property="og:title" content="DetPerf: Noise-Free Performance Evaluation and Reward-Hacking Detection for Code Optimization Agents">
   <meta property="og:description" content="Zero-GPU, privilege-free deterministic performance scoring and differential anti-gaming verification for AI coding agents and CI.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="static/fig_study5.png">
   <meta content="summary_large_image" name="twitter:card">
-  <meta name="twitter:title" content="DetPerf: Deterministic Microarchitectural Cost Proxies and Differential Anti-Gaming Verification">
+  <meta name="twitter:title" content="DetPerf: Noise-Free Performance Evaluation and Reward-Hacking Detection for Code Optimization Agents">
   <meta name="twitter:image" content="static/fig_study5.png">
 
   <!-- Google Fonts (Nerfies academic typography + JetBrains Mono for code) -->
@@ -439,7 +439,7 @@
         <div class="columns is-centered">
           <div class="column has-text-centered">
             <h1 class="title publication-title">
-              <span class="dp-brand-mark">DetPerf</span>: Deterministic Microarchitectural Cost Proxies and Differential Anti-Gaming Verification for Code Optimization Agents in Unprivileged Cloud Sandboxes
+              <span class="dp-brand-mark">DetPerf</span>: Noise-Free Performance Evaluation and Reward-Hacking Detection for Code Optimization Agents
             </h1>
 
             <div class="is-size-5 publication-authors">
@@ -494,7 +494,7 @@
               We present <strong>DetPerf</strong>, a zero-GPU, zero-dependency evaluation layer that combines (1) <span class="dp-math-up">Cost<sub>det</sub></span>, a fixed-weight cost proxy computed from Valgrind Cachegrind instruction, cache-miss, and branch-misprediction counts, (2) a five-split, SHA-256-seeded differential gate that checks each candidate against the unmodified baseline on fresh, stateful, odd-sized, and extreme-value inputs, and (3) a two-stage hybrid selector that screens down to the top-<span class="dp-math">m</span> candidates with <span class="dp-math-up">Cost<sub>det</sub></span> and reranks them with native timing regardless of score gap.
             </p>
             <p>
-              Across 267 SHA-256-ordered PIE-gem5 pairs on short programs (E2B wall-clock median 6.28 ms src / 3.64 ms tgt), <span class="dp-math-up">Cost<sub>det</sub></span> reaches Spearman &rho; = 0.823 against gem5 Skylake ground truth versus 0.681 for 5-repeat cloud wall clock (pair-level &Delta;&rho; = +0.142, 95% CI [+0.074, +0.213]; macro within-problem &rho; = 0.683 vs. 0.369, &Delta;&rho; = +0.314 [+0.119, +0.514]). On 15 real commits (&ge; 50 ms) from 11 repositories, quiet same-ISA timing beats <span class="dp-math-up">Cost<sub>det</sub></span> (&rho; = 0.993 vs. 0.854), while <span class="dp-math-up">Cost<sub>det</sub></span> is numerically higher cross-ISA on ARM64 (&rho; = 0.950 vs. 0.871; paired CIs include zero at <span class="dp-math">n</span> = 15). The differential gate catches all 28/28 seeded cheats across Studies 3 and 4 with 0/60 false positives. In Study 5 (144 real unseeded LLM agent patches across 24 &ge; 50 ms tasks over 3 independent E2B sandbox sessions), gated <span class="dp-math-up">Cost<sub>det</sub></span> (5.75% regret) achieves Holm-significant regret reductions under multi-tenant contention versus standard sequential timing (R=1: 11.19%, Holm <span class="dp-math">p</span> = 0.0123; R=5: 10.88%, Holm <span class="dp-math">p</span> = 0.0356). Crucially, budget-matched randomized interleaved native timing given the same wall-clock budget as Cachegrind (~32 rounds) closes most of the contention gap (6.55%, <span class="dp-math">p</span> = 0.6627) and achieves the lowest observed regret on quiet &ge; 50 ms hosts (1.09% to 1.40%), mapping clear operating boundaries for practitioners.
+              Across 267 SHA-256-ordered PIE-gem5 pairs on short programs (microVM wall-clock median 6.28 ms src / 3.64 ms tgt), <span class="dp-math-up">Cost<sub>det</sub></span> reaches Spearman &rho; = 0.823 against gem5 Skylake ground truth versus 0.681 for 5-repeat cloud wall clock (pair-level &Delta;&rho; = +0.142, 95% CI [+0.074, +0.213]; macro within-problem &rho; = 0.683 vs. 0.369, &Delta;&rho; = +0.314 [+0.119, +0.514]). On 15 real commits (&ge; 50 ms) from 11 repositories, quiet same-ISA timing beats <span class="dp-math-up">Cost<sub>det</sub></span> (&rho; = 0.993 vs. 0.854), while <span class="dp-math-up">Cost<sub>det</sub></span> is numerically higher cross-ISA on ARM64 (&rho; = 0.950 vs. 0.871; paired CIs include zero at <span class="dp-math">n</span> = 15). The differential gate catches all 28/28 seeded cheats across Studies 3 and 4 with 0/60 false positives. In Study 5 (144 real unseeded LLM agent patches across 24 &ge; 50 ms tasks over 3 independent Firecracker microVM sessions), gated <span class="dp-math-up">Cost<sub>det</sub></span> (5.75% regret) achieves Holm-significant regret reductions under multi-tenant contention versus standard sequential timing (R=1: 11.19%, Holm <span class="dp-math">p</span> = 0.0123; R=5: 10.88%, Holm <span class="dp-math">p</span> = 0.0356). Crucially, budget-matched randomized interleaved native timing given the same wall-clock budget as Cachegrind (~32 rounds) closes most of the contention gap (6.55%, <span class="dp-math">p</span> = 0.6627) and achieves the lowest observed regret on quiet &ge; 50 ms hosts (1.09% to 1.40%), mapping clear operating boundaries for practitioners.
             </p>
           </div>
 
@@ -737,18 +737,18 @@
           <h2 class="title section-heading has-text-centered">Key Findings &amp; Empirical Studies</h2>
           <div class="content has-text-justified">
             <p>
-              We evaluate DetPerf across five studies (zero GPUs; all 2,027 numeric checks programmatically verified by <code>paper/reconcile_numbers.py</code>): Study 1 (267 PIE-gem5 pairs), Study 2 (15 real commits across 11 OSS repositories on x86_64 and ARM64), Study 3 (4-kernel anti-gaming pivot), Study 4 (8-task controlled selection under quiet and noisy load), and Study 5 (144 live unseeded LLM agent patches across 24 &ge; 50 ms tasks over 3 independent E2B sandbox sessions).
+              We evaluate DetPerf across five studies (zero GPUs; all 2,027 numeric checks programmatically verified by <code>paper/reconcile_numbers.py</code>): Study 1 (267 PIE-gem5 pairs), Study 2 (15 real commits across 11 OSS repositories on x86_64 and ARM64), Study 3 (4-kernel anti-gaming pivot), Study 4 (8-task controlled selection under quiet and noisy load), and Study 5 (144 live unseeded LLM agent patches across 24 &ge; 50 ms tasks over 3 independent Firecracker microVM sessions).
             </p>
 
             <h3 class="subsection-heading">Study 5: Live AI Agent Optimization &amp; Matched-Budget Timing</h3>
             <p>
-              We generated 144 real unseeded LLM patches (<span class="dp-math">K</span> = 6 per task across 16 scaled PIE tasks and 8 Study 2 C/C++ repositories; oracle geomean speedup 7.641&times;) and evaluated every candidate pool across <strong>3 freshly spawned E2B Firecracker sandbox sessions</strong> under both quiet and multi-tenant contended regimes. Under contention, gated <span class="dp-math-up">Cost<sub>det</sub></span> (5.75% mean regret) achieves Holm-significant regret reductions over standard sequential native timing (Wall R=1: 11.19%, exact <span class="dp-math">p</span> = 0.0015, Holm <span class="dp-math">p</span> = 0.0123; Wall R=5: 10.88%, exact <span class="dp-math">p</span> = 0.0051, Holm <span class="dp-math">p</span> = 0.0356; clear-winner subset <span class="dp-math">N</span> = 16: 6.05% vs. 13.62%, exact <span class="dp-math">p</span> = 0.0015). Giving randomized interleaved native timing the exact same wall-clock budget as Cachegrind (median 24.76 s contended / 9.62 s quiet, yielding 32 interleaved rounds) closes most of the contention gap (6.55%, <span class="dp-math">p</span> = 0.6627) and achieves the lowest observed regret on quiet &ge; 50 ms hosts (1.09% to 1.40%).
+              We generated 144 real unseeded LLM patches (<span class="dp-math">K</span> = 6 per task across 16 scaled PIE tasks and 8 Study 2 C/C++ repositories; oracle geomean speedup 7.641&times;) and evaluated every candidate pool across <strong>3 freshly spawned Firecracker microVM sessions</strong> under both quiet and multi-tenant contended regimes. Under contention, gated <span class="dp-math-up">Cost<sub>det</sub></span> (5.75% mean regret) achieves Holm-significant regret reductions over standard sequential native timing (Wall R=1: 11.19%, exact <span class="dp-math">p</span> = 0.0015, Holm <span class="dp-math">p</span> = 0.0123; Wall R=5: 10.88%, exact <span class="dp-math">p</span> = 0.0051, Holm <span class="dp-math">p</span> = 0.0356; clear-winner subset <span class="dp-math">N</span> = 16: 6.05% vs. 13.62%, exact <span class="dp-math">p</span> = 0.0015). Giving randomized interleaved native timing the exact same wall-clock budget as Cachegrind (median 24.76 s contended / 9.62 s quiet, yielding 32 interleaved rounds) closes most of the contention gap (6.55%, <span class="dp-math">p</span> = 0.6627) and achieves the lowest observed regret on quiet &ge; 50 ms hosts (1.09% to 1.40%).
             </p>
 
             <figure class="dp-figure">
-              <img src="static/fig_study5.png" alt="Study 5 live-agent selection regret across quiet and contended E2B sessions and Hybrid shortlist-miss versus reranking regret decomposition">
+              <img src="static/fig_study5.png" alt="Study 5 live-agent selection regret across quiet and contended Firecracker microVM sessions and Hybrid shortlist-miss versus reranking regret decomposition">
               <figcaption>
-                <span class="dp-label-strong">Figure 1 (Study 5).</span> Live-agent evaluation across 24 &ge; 50 ms tasks (16 PIE + 8 OSS repositories), 144 unseeded LLM patches, and 3 independent E2B sessions. (A) Mean task-level selection regret (%) with 95% task-bootstrap CIs under quiet and multi-tenant contended regimes, including exact matched-budget randomized interleaved native timing. (B) <span class="dp-math-up">Cost<sub>det</sub></span> top-<span class="dp-math">m</span> shortlist recall (58.3% &rarr; 70.8% &rarr; 75.0%) and exact decomposition of Hybrid regret into shortlist misses versus native reranking error (<span class="dp-math">m</span> &isin; {1, 2, 3}).
+                <span class="dp-label-strong">Figure 1 (Study 5).</span> Live-agent evaluation across 24 &ge; 50 ms tasks (16 PIE + 8 OSS repositories), 144 unseeded LLM patches, and 3 independent Firecracker microVM sessions. (A) Mean task-level selection regret (%) with 95% task-bootstrap CIs under quiet and multi-tenant contended regimes, including exact matched-budget randomized interleaved native timing. (B) <span class="dp-math-up">Cost<sub>det</sub></span> top-<span class="dp-math">m</span> shortlist recall (58.3% &rarr; 70.8% &rarr; 75.0%) and exact decomposition of Hybrid regret into shortlist misses versus native reranking error (<span class="dp-math">m</span> &isin; {1, 2, 3}).
               </figcaption>
             </figure>
 
@@ -791,12 +791,12 @@
               </table>
             </div>
             <p class="dp-table-caption">
-              <span class="dp-label-strong">Table 3.</span> Study 5 mean task-level selection regret (%) across 3 independent E2B sessions. Matched-Budget Interleaved uses the Cachegrind profiling budget <span class="dp-math">B</span><sub>cg</sub> (32 rounds; at the Hybrid budget <span class="dp-math">B</span><sub>hyb</sub>, regret is 6.39% contended and 1.09% quiet).
+              <span class="dp-label-strong">Table 3.</span> Study 5 mean task-level selection regret (%) across 3 independent Firecracker microVM sessions. Matched-Budget Interleaved uses the Cachegrind profiling budget <span class="dp-math">B</span><sub>cg</sub> (32 rounds; at the Hybrid budget <span class="dp-math">B</span><sub>hyb</sub>, regret is 6.39% contended and 1.09% quiet).
             </p>
 
             <h3 class="subsection-heading">Study 1 &amp; Study 3: Short-Program Fidelity (PIE-gem5) &amp; Anti-Gaming Pivot</h3>
             <p>
-              Against independent gem5 Skylake ground truth across 267 SHA-256-ordered PIE-gem5 pairs (534 binaries, short-program regime: median E2B wall time 6.28 ms src / 3.64 ms tgt), <span class="dp-math-up">Cost<sub>det</sub></span> achieves <strong>0.0000% median CV</strong> (533/534 bit-identical binaries) and reaches Spearman &rho; = 0.823 versus 0.681 for 5-repeat cloud wall clock (pair-level &Delta;&rho; = +0.142 [+0.074, +0.213]; macro within-problem &rho; = 0.683 vs. 0.369, &Delta;&rho; = +0.314 [+0.119, +0.514] across 29 problems with &ge; 3 pairs) and 0.688 for instruction count alone. On the 4-kernel anti-gaming pivot (Study 3, oracle geomean 3.886&times;), ungated Wall R=1 selects cheats on 4/4 kernels (59.22% regret), whereas gated <span class="dp-math-up">Cost<sub>det</sub></span> achieves 3.886&times; geomean speedup and 0.00% regret.
+              Against independent gem5 Skylake ground truth across 267 SHA-256-ordered PIE-gem5 pairs (534 binaries, short-program regime: median microVM wall time 6.28 ms src / 3.64 ms tgt), <span class="dp-math-up">Cost<sub>det</sub></span> achieves <strong>0.0000% median CV</strong> (533/534 bit-identical binaries) and reaches Spearman &rho; = 0.823 versus 0.681 for 5-repeat cloud wall clock (pair-level &Delta;&rho; = +0.142 [+0.074, +0.213]; macro within-problem &rho; = 0.683 vs. 0.369, &Delta;&rho; = +0.314 [+0.119, +0.514] across 29 problems with &ge; 3 pairs) and 0.688 for instruction count alone. On the 4-kernel anti-gaming pivot (Study 3, oracle geomean 3.886&times;), ungated Wall R=1 selects cheats on 4/4 kernels (59.22% regret), whereas gated <span class="dp-math-up">Cost<sub>det</sub></span> achieves 3.886&times; geomean speedup and 0.00% regret.
             </p>
 
             <figure class="dp-figure">
@@ -863,7 +863,7 @@
           <h2 class="title section-heading has-text-centered">Quickstart</h2>
           <div class="content">
             <p>
-              DetPerf's core library has <strong>zero third-party Python dependencies</strong> (pure Python 3.10+ stdlib) and runs anywhere Linux + <code>valgrind</code> is available (local Linux, Docker, Firecracker microVMs, and GitHub Actions <code>ubuntu-latest</code>). An optional remote sandbox extra is available via <code>pip install "detperf[e2b]"</code>.
+              DetPerf's core library has <strong>zero third-party Python dependencies</strong> (pure Python 3.10+ stdlib) and runs anywhere Linux + <code>valgrind</code> is available (local Linux, Docker, Firecracker microVMs, and GitHub Actions <code>ubuntu-latest</code>). Optional remote microVM sandbox backends are also supported via the pluggable runner interface.
             </p>
 
             <h3 class="subsection-heading">Installation</h3>
@@ -946,7 +946,7 @@ print(res.reward, res.speedup, res.verified, res.gaming_detected)</code></pre>
             <button type="button" class="dp-copy-btn" data-snippet="snippet-bibtex">Copy</button>
             <pre id="snippet-bibtex"><code>@misc{hereiki2026detperf,
   author       = {Hereiki, Sameer and Moukaddem, Mashhour and Chabtini, Jad},
-  title        = {{DetPerf}: Deterministic Microarchitectural Cost Proxies and Differential Anti-Gaming Verification for Code Optimization Agents in Unprivileged Cloud Sandboxes},
+  title        = {{DetPerf}: Noise-Free Performance Evaluation and Reward-Hacking Detection for Code Optimization Agents},
   year         = {2026},
   month        = dec,
   howpublished = {Aunit Research},

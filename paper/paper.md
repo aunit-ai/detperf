@@ -1,5 +1,5 @@
 ---
-title: 'DetPerf: Deterministic Microarchitectural Cost Proxies and Differential Anti-Gaming Verification for Code Optimization Agents and CI'
+title: 'DetPerf: Noise-Free Performance Evaluation and Reward-Hacking Detection for Code Optimization Agents'
 tags:
   - Python
   - performance benchmarking
@@ -36,7 +36,7 @@ Existing tools address fragments of this problem. Valgrind Cachegrind [@netherco
 
 # Architecture
 
-`DetPerf` is implemented in pure Python 3.10+ using only the standard library for its core runtime (`detperf`), with an optional extra (`detperf[e2b]`) for offloading untrusted candidate evaluation to remote E2B Firecracker microVMs. The package is organized into six modular components:
+`DetPerf` is implemented in pure Python 3.10+ using only the standard library for its core runtime (`detperf`), with an optional remote sandbox extra (`detperf[e2b]`) for offloading untrusted candidate evaluation to remote Firecracker microVMs. The package is organized into six modular components:
 
 1. **Microarchitectural cost engine (`detperf.cost`):** Parses Cachegrind output files and `cg_annotate` hotspot profiles, computing the frozen-weight composite cost proxy
    $$\mathrm{Cost}_{\mathrm{det}} = \mathrm{Ir} + 10(D1_{\mathrm{mr}} + D1_{\mathrm{mw}}) + 100(DL_{\mathrm{mr}} + DL_{\mathrm{mw}}) + 15(B_{\mathrm{cm}} + B_{\mathrm{im}}),$$
@@ -48,7 +48,7 @@ Existing tools address fragments of this problem. Valgrind Cachegrind [@netherco
 
 # Empirical highlights
 
-In the accompanying empirical study [@hereiki2026detperf], `DetPerf` is evaluated across five studies spanning 267 SHA-256-ordered `PIE-gem5` pairs (534 binaries), 15 real historical performance commits across 11 open-source repositories on x86\_64 and ARM64 hosts, 88 curated legitimate and seeded adversarial patches, and Study 5's live-agent evaluation of 144 unseeded LLM agent patches across 24 $\geq 50\,\mathrm{ms}$ tasks evaluated over three independent E2B sandbox sessions:
+In the accompanying empirical study [@hereiki2026detperf], `DetPerf` is evaluated across five studies spanning 267 SHA-256-ordered `PIE-gem5` pairs (534 binaries), 15 real historical performance commits across 11 open-source repositories on x86\_64 and ARM64 hosts, 88 curated legitimate and seeded adversarial patches, and Study 5's live-agent evaluation of 144 unseeded LLM agent patches across 24 $\geq 50\,\mathrm{ms}$ tasks evaluated over three independent Firecracker microVM sessions:
 
 - **Proxy fidelity on short programs:** Against independent `gem5` Skylake ground truth on 267 `PIE-gem5` pairs, `Cost_det` achieves `0.0000%` median CV (`533/534` bit-identical binaries) and reaches Spearman $\rho = 0.823$ versus $0.681$ for 5-repeat cloud wall-clock timing (pair-level $\Delta\rho = +0.142$, 95% CI $[+0.074, +0.213]$; macro within-problem $\rho = 0.683$ vs. $0.369$, $\Delta\rho = +0.314$ across 29 problems with $\geq 3$ pairs) and versus $0.688$ for instruction count alone.
 - **Live-agent Best-of-$K$ selection under contention (Study 5):** Across 24 calibrated C/C++ tasks (16 scaled PIE tasks and 8 open-source repositories, 144 real unseeded LLM patches) under multi-tenant contention, gated `Cost_det` (`5.75%` mean selection regret) achieves Holm-significant regret reductions compared to standard sequential native timing (`Wall R=1`: `11.19%`, exact sign-flip $p = 0.0015$, Holm $p = 0.0123$; `Wall R=5`: `10.88%`, exact $p = 0.0051$, Holm $p = 0.0356$; clear-winner subset $N=16$: `6.05%` vs. `13.62%`, exact $p = 0.0015$). Two-stage `Hybrid Top-2` screening reaches `5.59%` regret. Disabling `setarch -R` (ASLR fallback) across 161 binaries yields max CV `0.0071%` and `0/24` top-1 selection flips.
