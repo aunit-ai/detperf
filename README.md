@@ -2,7 +2,7 @@
 
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB.svg?logo=python&logoColor=white)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![CI](https://github.com/shereiki/detperf/actions/workflows/detperf-ci.yml/badge.svg)](https://github.com/shereiki/detperf/actions/workflows/detperf-ci.yml)
+[![CI](https://github.com/aunit-ai/detperf/actions/workflows/detperf-ci.yml/badge.svg)](https://github.com/aunit-ai/detperf/actions/workflows/detperf-ci.yml)
 [![arXiv Preprint](https://img.shields.io/badge/arXiv-preprint%20forthcoming-b31b1b.svg)](paper/detperf_workshop.pdf)
 [![JOSS](https://img.shields.io/badge/JOSS-submission%20ready-blue.svg)](paper/paper.md)
 
@@ -46,7 +46,7 @@ DetPerf's core package has **zero third-party Python dependencies** (pure Python
 sudo apt-get update && sudo apt-get install -y valgrind g++
 
 # Install DetPerf
-pip install git+https://github.com/shereiki/detperf.git
+pip install git+https://github.com/aunit-ai/detperf.git
 detperf --version
 # detperf 0.1.0
 ```
@@ -54,7 +54,7 @@ detperf --version
 For local development and running the test suite:
 
 ```bash
-git clone https://github.com/shereiki/detperf.git
+git clone https://github.com/aunit-ai/detperf.git
 cd detperf
 pip install -e ".[dev]"
 pytest -m "not e2b" -v
@@ -239,11 +239,11 @@ If you use DetPerf in research or benchmarks, please cite the accompanying prepr
   title        = {DetPerf: Deterministic Microarchitectural Cost Proxies and Differential Anti-Gaming Verification for Code Optimization Agents in Unprivileged Cloud Sandboxes},
   year         = {2026},
   howpublished = {arXiv preprint (forthcoming)},
-  url          = {https://github.com/shereiki/detperf}
+  url          = {https://github.com/aunit-ai/detperf}
 }
 ```
 
-Contact: `research@qvo.app`
+Open-sourced by **Aunit Research**. Issues and correspondence: https://github.com/aunit-ai/detperf/issues
 
 ---
 

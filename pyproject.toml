@@ -10,7 +10,9 @@ readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
 authors = [
-    { name = "Sameer Hereiki", email = "research@qvo.app" },
+    { name = "Sameer Hereiki" },
+    { name = "Mashhour Moukaddem" },
+    { name = "Jad Chabtini" },
 ]
 keywords = [
     "performance",
@@ -55,9 +57,9 @@ dev = [
 detperf = "detperf.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/shereiki/detperf"
-Documentation = "https://github.com/shereiki/detperf#readme"
-Repository = "https://github.com/shereiki/detperf"
+Homepage = "https://github.com/aunit-ai/detperf"
+Documentation = "https://github.com/aunit-ai/detperf#readme"
+Repository = "https://github.com/aunit-ai/detperf"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/detperf"]

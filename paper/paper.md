@@ -12,16 +12,14 @@ tags:
 authors:
   - name: Sameer Hereiki
     corresponding: true
-    affiliation: "1, 2"
+    affiliation: 1
   - name: Mashhour Moukaddem
-    affiliation: 2
+    affiliation: 1
   - name: Jad Chabtini
-    affiliation: 2
+    affiliation: 1
 affiliations:
-  - name: QVO Research
+  - name: Aunit Research
     index: 1
-  - name: Aunit
-    index: 2
 date: 14 December 2026
 bibliography: paper.bib
 ---
@@ -64,6 +62,6 @@ Sameer Hereiki conceived the methodology, designed and implemented the `DetPerf`
 
 # Acknowledgements
 
-We thank the Valgrind developers for maintaining Cachegrind and the open-source communities behind the benchmarked repositories (`lz4`, `zstd`, `yyjson`, `libdeflate`, `cJSON`, `zlib`, `fmt`, `snappy`, `simplejson`, `markupsafe`, and `sympy`). Correspondence regarding `DetPerf` may be directed to Sameer Hereiki at `research@qvo.app`.
+We thank the Valgrind developers for maintaining Cachegrind and the open-source communities behind the benchmarked repositories (`lz4`, `zstd`, `yyjson`, `libdeflate`, `cJSON`, `zlib`, `fmt`, `snappy`, `simplejson`, `markupsafe`, and `sympy`).
 
 # References
