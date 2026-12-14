@@ -1,0 +1,70 @@
+[build-system]
+requires = ["hatchling>=1.21.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "detperf"
+version = "1.0.0"
+description = "Zero-variance performance rewards and anti-gaming verification for AI coding agents and CI."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+authors = [
+    { name = "Sameer Hereiki", email = "research@qvo.app" },
+]
+keywords = [
+    "performance",
+    "benchmarking",
+    "cachegrind",
+    "valgrind",
+    "code-optimization",
+    "deterministic",
+    "llm-agents",
+    "anti-gaming",
+    "reinforcement-learning",
+    "ci",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Software Development :: Testing",
+    "Topic :: System :: Benchmark",
+    "Typing :: Typed",
+]
+dependencies = []
+
+[project.optional-dependencies]
+e2b = [
+    "e2b>=1.0.0",
+    "e2b-code-interpreter>=1.0.0",
+]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[project.scripts]
+detperf = "detperf.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/shereiki/detperf"
+Documentation = "https://github.com/shereiki/detperf#readme"
+Repository = "https://github.com/shereiki/detperf"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/detperf"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = [
+    "e2b: live integration tests running against E2B Firecracker microVMs",
+]
