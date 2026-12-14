@@ -3,7 +3,7 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB.svg?logo=python&logoColor=white)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![CI](https://github.com/aunit-ai/detperf/actions/workflows/detperf-ci.yml/badge.svg)](https://github.com/aunit-ai/detperf/actions/workflows/detperf-ci.yml)
-[![arXiv Preprint](https://img.shields.io/badge/arXiv-preprint%20forthcoming-b31b1b.svg)](paper/detperf_workshop.pdf)
+[![arXiv Preprint](https://img.shields.io/badge/arXiv-preprint%20forthcoming-b31b1b.svg)](paper/detperf.pdf)
 [![JOSS](https://img.shields.io/badge/JOSS-submission%20ready-blue.svg)](paper/paper.md)
 
 **Deterministic Cachegrind performance rewards and differential anti-gaming verification for AI coding agents and CI (v0.1.0).**
@@ -20,7 +20,7 @@ Shared cloud runners and Firecracker microVMs suffer from multi-tenant wall-cloc
 
 ## Empirical Highlights (Study 5: Live AI Agent Optimization)
 
-Across five empirical studies in the accompanying [research preprint](paper/detperf_workshop.pdf) (267 `PIE-gem5` pairs, 15 historical commits across 11 OSS repositories, 88 curated anti-gaming patches, and Study 5's 144 unseeded frontier-LLM patches across 24 `>= 50 ms` tasks over 3 independent E2B sandbox sessions), DetPerf maps the exact operating boundaries of deterministic cost proxies versus native timing:
+Across five empirical studies in the accompanying [research preprint](paper/detperf.pdf) (267 `PIE-gem5` pairs, 15 historical commits across 11 OSS repositories, 88 curated anti-gaming patches, and Study 5's 144 unseeded frontier-LLM patches across 24 `>= 50 ms` tasks over 3 independent E2B sandbox sessions), DetPerf maps the exact operating boundaries of deterministic cost proxies versus native timing:
 
 ![Study 5 Live-Agent Selection Regret and Hybrid Regret Decomposition](docs/study5_regret.png)
 
@@ -231,7 +231,7 @@ DetPerf runs locally (or inside any Docker container / CI runner) by default. If
 
 ## Paper & Citation
 
-If you use DetPerf in research or benchmarks, please cite the accompanying preprint ([`paper/detperf_workshop.pdf`](paper/detperf_workshop.pdf)) or JOSS manuscript ([`paper/paper.md`](paper/paper.md)):
+If you use DetPerf in research or benchmarks, please cite the accompanying preprint ([`paper/detperf.pdf`](paper/detperf.pdf)) or JOSS manuscript ([`paper/paper.md`](paper/paper.md)):
 
 ```bibtex
 @misc{hereiki2026detperf,
