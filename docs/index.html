@@ -1,511 +1,887 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DetPerf: Deterministic Microarchitectural Cost Proxies and Differential Anti-Gaming Verification</title>
-<meta name="description" content="DetPerf pairs a deterministic Valgrind Cachegrind microarchitectural cost proxy (Cost_det) with SHA-256-seeded differential anti-gaming verification for code optimization agents and CI in unprivileged cloud sandboxes.">
-<meta property="og:title" content="DetPerf: Deterministic Microarchitectural Cost Proxies and Differential Anti-Gaming Verification">
-<meta property="og:description" content="Privilege-free deterministic performance scoring and differential anti-gaming verification for AI coding agents and CI.">
-<meta property="og:type" content="article">
-<meta property="og:image" content="static/fig_study5.png">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="DetPerf: Deterministic Microarchitectural Cost Proxies and Differential Anti-Gaming Verification">
-<meta name="twitter:image" content="static/fig_study5.png">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css?family=Google+Sans|Noto+Sans:400,400i,700|JetBrains+Mono:400,500&display=swap" rel="stylesheet">
-<style>
-  :root{
-    --ink:#363636;
-    --body:#4a4a4a;
-    --muted:#6b6b6b;
-    --accent:#0066cc;
-    --band:#f5f5f5;
-    --rule:#dbdbdb;
-    --code-bg:#fafafa;
-  }
-  *{box-sizing:border-box;margin:0;padding:0}
-  html{scroll-behavior:smooth}
-  body{
-    font-family:'Noto Sans','Helvetica Neue',Arial,sans-serif;
-    color:var(--body);
-    font-size:17px;
-    line-height:1.65;
-    background:#fff;
-    -webkit-font-smoothing:antialiased;
-  }
-  h1,h2,h3{
-    font-family:'Google Sans','Noto Sans','Helvetica Neue',Arial,sans-serif;
-    color:var(--ink);
-    line-height:1.22;
-    font-weight:600;
-  }
-  .section{padding:3rem 1.5rem}
-  .container{max-width:960px;margin:0 auto}
-  .narrow{max-width:820px;margin:0 auto}
-  .is-light{background:var(--band)}
-  .has-text-centered{text-align:center}
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DetPerf — Deterministic Microarchitectural Cost Proxies &amp; Differential Anti-Gaming Verification</title>
+  <meta name="description" content="DetPerf combines a deterministic Valgrind Cachegrind microarchitectural cost proxy (Cost_det) with SHA-256-seeded differential anti-gaming verification for code optimization agents and CI in unprivileged cloud sandboxes.">
+  <meta name="keywords" content="DetPerf, Valgrind, Cachegrind, code optimization agents, deterministic benchmarking, anti-gaming verification, Firecracker">
+  <meta property="og:title" content="DetPerf: Deterministic Microarchitectural Cost Proxies and Differential Anti-Gaming Verification">
+  <meta property="og:description" content="Zero-GPU, privilege-free deterministic performance scoring and differential anti-gaming verification for AI coding agents and CI.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="static/fig_study5.png">
+  <meta content="summary_large_image" name="twitter:card">
+  <meta name="twitter:title" content="DetPerf: Deterministic Microarchitectural Cost Proxies and Differential Anti-Gaming Verification">
+  <meta name="twitter:image" content="static/fig_study5.png">
 
-  /* hero */
-  .hero-body{padding:4.5rem 1.5rem 3.5rem}
-  .publication-title{font-size:2.35rem;margin-bottom:1.4rem;letter-spacing:-0.015em}
-  .publication-title .accent{color:var(--accent)}
-  .publication-authors{font-size:1.18rem;color:var(--ink);margin-bottom:.35rem}
-  .publication-authors span{white-space:nowrap}
-  .affiliations{font-size:1.05rem;color:var(--ink);margin-bottom:1.6rem}
-  .publication-links{margin-top:.6rem;display:flex;flex-wrap:wrap;justify-content:center;gap:.35rem .5rem}
-  .button{
-    display:inline-flex;align-items:center;gap:.48em;
-    background:var(--ink);color:#fff;border:none;border-radius:9999px;
-    padding:.55em 1.25em;font-size:1rem;
-    font-family:'Google Sans','Noto Sans',sans-serif;
-    text-decoration:none;cursor:pointer;
-    transition:background .15s ease;
-  }
-  .button:hover{background:#000;color:#fff}
-  .button svg{width:1em;height:1em;fill:currentColor;flex-shrink:0}
+  <!-- Google Fonts (Nerfies academic typography + JetBrains Mono for code) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link crossorigin="anonymous" href="https://fonts.gstatic.com" rel="preconnect">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Castoro:ital@0;1&family=Google+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans:ital,wght@0,400;0,600;0,700;1,400&display=swap">
 
-  h2.title{font-size:1.75rem;margin-bottom:1.2rem}
-  h3.subtitle-head{font-size:1.22rem;margin:2rem 0 .7rem}
-  h3.subtitle-head:first-of-type{margin-top:1.1rem}
-  p{margin-bottom:1rem}
-  .content p:last-child{margin-bottom:0}
-  ul.clean{margin:.5rem 0 1.1rem 1.35rem}
-  ul.clean li{margin-bottom:.5rem}
-  ul.clean li:last-child{margin-bottom:0}
+  <!-- Bulma CSS, FontAwesome, and Academicons from CDN -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@0.9.4/css/bulma.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jpswalsh/academicons@1/css/academicons.min.css">
 
-  /* inline code & math */
-  code{
-    font-family:'JetBrains Mono','SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;
-    font-size:.87em;
-    background:rgba(0,0,0,.045);
-    padding:.1em .36em;
-    border-radius:4px;
-    color:var(--ink);
-  }
-  .math{
-    font-family:'Cambria Math','Latin Modern Math','STIX Two Math',Georgia,serif;
-    font-style:italic;
-  }
-  .math-rm{
-    font-family:'Cambria Math','Latin Modern Math','STIX Two Math',Georgia,serif;
-    font-style:normal;
-  }
-  .eqbox{
-    margin:1.35rem auto;
-    text-align:center;
-    overflow-x:auto;
-    padding:.75rem 1rem;
-    background:var(--band);
-    border:1px solid var(--rule);
-    border-radius:6px;
-    font-family:'Cambria Math','Latin Modern Math','STIX Two Math',Georgia,serif;
-    font-size:1.12rem;
-    color:var(--ink);
-  }
-  .is-light .eqbox{background:#fff}
+  <style>
+    :root {
+      --dp-primary: #1a56db;
+      --dp-primary-soft: #eef4ff;
+      --dp-text: #2c313a;
+      --dp-muted: #5c6470;
+      --dp-border: #dce2ec;
+      --dp-surface: #f7f9fc;
+      --dp-code-surface: #f4f6fa;
+    }
 
-  /* callout / theorem box */
-  .callout{
-    margin:1.3rem 0;
-    padding:1rem 1.3rem;
-    border-left:3px solid var(--accent);
-    background:rgba(0,102,204,.045);
-  }
-  .callout .label{font-weight:700;color:var(--ink)}
+    html {
+      scroll-behavior: smooth;
+    }
 
-  /* figures & captions */
-  figure{margin:1.7rem 0}
-  figure img{
-    max-width:100%;height:auto;display:block;margin:0 auto;
-    border:1px solid #ececec;border-radius:4px;background:#fff;
-  }
-  figcaption{font-size:.92rem;color:var(--muted);margin-top:.7rem;text-align:left;line-height:1.55}
-  figcaption .figlabel{font-weight:700;color:var(--ink)}
+    body {
+      font-family: 'Noto Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--dp-text);
+      background-color: #ffffff;
+      line-height: 1.68;
+      -webkit-font-smoothing: antialiased;
+    }
 
-  /* tables (booktabs academic style) */
-  .tablewrap{overflow-x:auto;margin:1.25rem 0}
-  table.results{
-    border-collapse:collapse;margin:0 auto;font-size:.93rem;color:var(--ink);
-    font-variant-numeric:tabular-nums;
-  }
-  table.results th,table.results td{padding:.44em .82em;text-align:right;white-space:nowrap}
-  table.results th{border-bottom:2px solid var(--ink);font-weight:700}
-  table.results td:first-child,table.results th:first-child{text-align:left}
-  table.results tbody tr:last-child td{border-bottom:1.5px solid var(--ink)}
-  table.results .toprule th{border-top:2px solid var(--ink)}
-  table.results .midrule td{border-top:1px solid var(--rule)}
-  table.results .best{font-weight:700;color:#000}
-  table.results .subhead td{
-    text-align:left;font-style:italic;color:var(--muted);
-    background:rgba(0,0,0,.02);padding-top:.55em;padding-bottom:.35em;
-  }
-  .tablecap{font-size:.92rem;color:var(--muted);margin:.5rem 0 1.4rem;text-align:left;line-height:1.55}
-  .tablecap .figlabel{font-weight:700;color:var(--ink)}
+    .publication-title,
+    .section-heading,
+    .subsection-heading,
+    .metric-figure,
+    .gate-item-title {
+      font-family: 'Google Sans', 'Noto Sans', sans-serif;
+    }
 
-  /* split cards for 4-check differential gate */
-  .grid-2{
-    display:grid;
-    grid-template-columns:repeat(2,minmax(0,1fr));
-    gap:1rem;
-    margin:1.25rem 0;
-  }
-  .card{
-    background:#fff;
-    border:1px solid var(--rule);
-    border-radius:6px;
-    padding:1rem 1.15rem;
-  }
-  .card h4{
-    font-family:'Google Sans','Noto Sans',sans-serif;
-    font-size:1rem;font-weight:600;color:var(--ink);margin-bottom:.35rem;
-  }
-  .card p{font-size:.93rem;margin-bottom:0;line-height:1.55}
+    /* Hero banner */
+    .dp-hero {
+      padding-top: 2.25rem;
+      padding-bottom: 1.25rem;
+      border-bottom: 1px solid var(--dp-border);
+      background: linear-gradient(180deg, #fafcff 0%, #ffffff 100%);
+    }
 
-  /* code blocks & bibtex */
-  pre.codeblock, pre.bibtex{
-    background:var(--code-bg);
-    border:1px solid var(--rule);
-    border-radius:6px;
-    padding:1.05rem 1.25rem;
-    overflow-x:auto;
-    font-family:'JetBrains Mono','SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;
-    font-size:.86rem;
-    line-height:1.52;
-    color:var(--ink);
-    text-align:left;
-    margin:.65rem 0 1.25rem;
-  }
-  .is-light pre.codeblock, .is-light pre.bibtex{background:#fff}
-  .copywrap{position:relative}
-  .copybtn{
-    position:absolute;top:.55rem;right:.55rem;
-    background:#fff;border:1px solid var(--rule);border-radius:6px;
-    padding:.22em .68em;font-size:.82rem;cursor:pointer;
-    color:var(--ink);font-family:'Noto Sans',sans-serif;
-    transition:border-color .15s ease,background .15s ease;
-  }
-  .copybtn:hover{border-color:var(--ink)}
+    .publication-title {
+      font-size: 2.25rem;
+      font-weight: 700;
+      line-height: 1.24;
+      letter-spacing: -0.02em;
+      color: #161b22;
+      margin-bottom: 1.15rem !important;
+    }
 
-  /* badge row for key takeaways */
-  .stats-row{
-    display:grid;
-    grid-template-columns:repeat(4,minmax(0,1fr));
-    gap:.85rem;
-    margin:1.4rem 0 1.6rem;
-  }
-  .stat-tile{
-    background:#fff;border:1px solid var(--rule);border-radius:6px;
-    padding:.9rem .8rem;text-align:center;
-  }
-  .stat-num{
-    font-family:'Google Sans','Noto Sans',sans-serif;
-    font-size:1.5rem;font-weight:700;color:var(--accent);line-height:1.15;
-  }
-  .stat-lbl{font-size:.82rem;color:var(--muted);margin-top:.3rem;line-height:1.35}
+    .dp-brand-mark {
+      color: var(--dp-primary);
+    }
 
-  footer{padding:2.2rem 1.5rem;text-align:center;font-size:.9rem;color:#7a7a7a}
-  footer a{color:#5a5a5a;text-decoration:none}
-  footer a:hover{text-decoration:underline}
-  a{color:var(--accent)}
-  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+    .publication-authors {
+      font-family: 'Google Sans', 'Noto Sans', sans-serif;
+      font-size: 1.15rem;
+      color: #24292f;
+      margin-bottom: 0.35rem;
+    }
 
-  @media (max-width:720px){
-    .stats-row{grid-template-columns:repeat(2,minmax(0,1fr))}
-    .grid-2{grid-template-columns:1fr}
-  }
-  @media (max-width:640px){
-    .hero-body{padding:3.2rem 1.2rem 2.4rem}
-    .section{padding:2.4rem 1.2rem}
-    .publication-title{font-size:1.68rem}
-    .publication-authors{font-size:1.02rem}
-    h2.title{font-size:1.48rem}
-    body{font-size:16px}
-    .eqbox{font-size:.98rem}
-  }
-</style>
+    .author-block {
+      display: inline-block;
+      margin: 0 0.2rem;
+    }
+
+    .publication-venue {
+      font-size: 1.02rem;
+      color: var(--dp-muted);
+      font-weight: 500;
+      margin-bottom: 1.35rem;
+    }
+
+    .publication-links {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.55rem;
+    }
+
+    .publication-links .button.is-dark {
+      background-color: #24292f;
+      border-color: transparent;
+      font-family: 'Google Sans', 'Noto Sans', sans-serif;
+      font-weight: 500;
+      padding-left: 1.25em;
+      padding-right: 1.25em;
+      transition: transform 0.12s ease, background-color 0.15s ease;
+    }
+
+    .publication-links .button.is-dark:hover {
+      background-color: var(--dp-primary);
+      transform: translateY(-1px);
+    }
+
+    /* Sections */
+    .dp-section {
+      padding: 3.1rem 1.5rem;
+    }
+
+    .dp-section-alt {
+      background-color: var(--dp-surface);
+      border-top: 1px solid #edf1f7;
+      border-bottom: 1px solid #edf1f7;
+    }
+
+    .section-heading {
+      font-size: 1.7rem;
+      font-weight: 700;
+      color: #161b22;
+      margin-bottom: 1.25rem !important;
+    }
+
+    .subsection-heading {
+      font-size: 1.24rem;
+      font-weight: 600;
+      color: #1f242c;
+      margin-top: 2.1rem;
+      margin-bottom: 0.7rem;
+    }
+
+    /* Key highlight metrics */
+    .dp-metrics-grid {
+      margin-top: 1.65rem;
+    }
+
+    .dp-metric-box {
+      height: 100%;
+      background: #ffffff;
+      border: 1px solid var(--dp-border);
+      border-top: 3px solid var(--dp-primary);
+      border-radius: 8px;
+      padding: 1.05rem 0.9rem;
+      text-align: center;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+
+    .metric-figure {
+      font-size: 1.55rem;
+      font-weight: 700;
+      color: var(--dp-primary);
+      line-height: 1.2;
+      margin-bottom: 0.35rem;
+    }
+
+    .metric-caption {
+      font-size: 0.84rem;
+      color: var(--dp-muted);
+      line-height: 1.38;
+    }
+
+    /* Equations & mathematical notation */
+    .dp-math {
+      font-family: 'Castoro', 'STIX Two Math', Georgia, serif;
+      font-style: italic;
+    }
+
+    .dp-math-up {
+      font-family: 'Castoro', 'STIX Two Math', Georgia, serif;
+      font-style: normal;
+    }
+
+    .dp-formula {
+      margin: 1.35rem auto;
+      padding: 0.9rem 1.2rem;
+      background-color: var(--dp-surface);
+      border: 1px solid var(--dp-border);
+      border-radius: 8px;
+      text-align: center;
+      overflow-x: auto;
+      font-family: 'Castoro', 'STIX Two Math', Georgia, serif;
+      font-size: 1.12rem;
+      color: #161b22;
+    }
+
+    .dp-section-alt .dp-formula {
+      background-color: #ffffff;
+    }
+
+    /* Inline code */
+    .content code {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.86em;
+      background-color: rgba(26, 86, 219, 0.06);
+      color: #1d2939;
+      padding: 0.14em 0.38em;
+      border-radius: 4px;
+    }
+
+    /* Academic booktabs tables */
+    .dp-table-scroll {
+      overflow-x: auto;
+      margin: 1.3rem 0 0.55rem;
+    }
+
+    table.dp-academic-table {
+      width: auto;
+      margin: 0 auto;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+      font-variant-numeric: tabular-nums;
+      color: #1f242c;
+      background-color: transparent;
+    }
+
+    table.dp-academic-table th,
+    table.dp-academic-table td {
+      padding: 0.48rem 0.85rem;
+      border: none;
+      text-align: right;
+      white-space: nowrap;
+      vertical-align: middle;
+    }
+
+    table.dp-academic-table th:first-child,
+    table.dp-academic-table td:first-child {
+      text-align: left;
+    }
+
+    table.dp-academic-table thead tr {
+      border-top: 2px solid #1f242c;
+      border-bottom: 1.5px solid #1f242c;
+    }
+
+    table.dp-academic-table thead th {
+      font-weight: 700;
+      color: #161b22;
+    }
+
+    table.dp-academic-table tbody tr:last-child {
+      border-bottom: 2px solid #1f242c;
+    }
+
+    table.dp-academic-table tr.dp-rule-above td {
+      border-top: 1px solid #cbd5e1;
+    }
+
+    table.dp-academic-table td.dp-highlight {
+      font-weight: 700;
+      color: #0b3b9c;
+    }
+
+    .dp-table-caption {
+      font-size: 0.9rem;
+      color: var(--dp-muted);
+      margin-bottom: 1.45rem;
+      line-height: 1.55;
+    }
+
+    /* Differential gate cards */
+    .dp-gate-card {
+      height: 100%;
+      background-color: #ffffff;
+      border: 1px solid var(--dp-border);
+      border-radius: 8px;
+      padding: 1.05rem 1.2rem;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+
+    .gate-item-title {
+      font-size: 1rem;
+      font-weight: 600;
+      color: #161b22;
+      margin-bottom: 0.35rem;
+    }
+
+    .dp-gate-card p {
+      font-size: 0.93rem;
+      color: var(--dp-text);
+      margin-bottom: 0;
+      line-height: 1.56;
+    }
+
+    /* Callout note */
+    .dp-note {
+      background-color: var(--dp-primary-soft);
+      border-left: 4px solid var(--dp-primary);
+      border-radius: 0 6px 6px 0;
+      padding: 1rem 1.25rem;
+      margin-top: 1.35rem;
+      font-size: 0.95rem;
+    }
+
+    /* Figures */
+    .dp-figure {
+      margin: 1.75rem 0;
+    }
+
+    .dp-figure img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 0 auto;
+      background-color: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 0.3rem;
+    }
+
+    .dp-figure figcaption {
+      font-size: 0.9rem;
+      color: var(--dp-muted);
+      margin-top: 0.7rem;
+      line-height: 1.56;
+      text-align: left;
+    }
+
+    .dp-label-strong {
+      font-weight: 700;
+      color: #161b22;
+    }
+
+    /* Code and BibTeX blocks */
+    .dp-code-panel {
+      position: relative;
+      margin: 0.65rem 0 1.35rem;
+    }
+
+    .dp-code-panel pre {
+      background-color: var(--dp-code-surface);
+      border: 1px solid var(--dp-border);
+      border-radius: 8px;
+      padding: 1.1rem 1.25rem;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.85rem;
+      line-height: 1.55;
+      color: #1f242c;
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    .dp-code-panel pre code {
+      background-color: transparent;
+      padding: 0;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    .dp-section-alt .dp-code-panel pre {
+      background-color: #ffffff;
+    }
+
+    .dp-copy-btn {
+      position: absolute;
+      top: 0.55rem;
+      right: 0.55rem;
+      z-index: 2;
+      font-family: 'Noto Sans', sans-serif;
+      font-size: 0.8rem;
+      border-radius: 6px;
+      border: 1px solid var(--dp-border);
+      background-color: #ffffff;
+      color: #24292f;
+      padding: 0.25rem 0.65rem;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .dp-copy-btn:hover {
+      border-color: var(--dp-primary);
+      color: var(--dp-primary);
+    }
+
+    /* Footer */
+    .dp-footer {
+      background-color: #f4f6fa;
+      border-top: 1px solid var(--dp-border);
+      padding: 2.5rem 1.5rem;
+      color: var(--dp-muted);
+      font-size: 0.9rem;
+    }
+
+    .dp-footer a {
+      color: #2c4a8a;
+    }
+
+    .dp-footer a:hover {
+      text-decoration: underline;
+    }
+
+    .dp-footer-icons {
+      margin-bottom: 1rem;
+    }
+
+    .dp-footer-icons .icon-link {
+      font-size: 1.35rem;
+      color: #363636;
+      margin: 0 0.55rem;
+      transition: color 0.15s ease;
+    }
+
+    .dp-footer-icons .icon-link:hover {
+      color: var(--dp-primary);
+    }
+
+    @media screen and (max-width: 768px) {
+      .publication-title {
+        font-size: 1.65rem;
+      }
+      .dp-section {
+        padding: 2.25rem 1.15rem;
+      }
+      .dp-formula {
+        font-size: 0.98rem;
+      }
+    }
+  </style>
 </head>
 <body>
 
-<!-- ============ HERO ============ -->
-<section class="hero">
-  <div class="hero-body">
-    <div class="container has-text-centered">
-      <h1 class="title publication-title"><span class="accent">DetPerf</span>: Deterministic Microarchitectural Cost Proxies and Differential Anti-Gaming Verification for Code Optimization Agents in Unprivileged Cloud Sandboxes</h1>
-      <div class="publication-authors">
-        <span>Sameer Hereiki</span>,
-        <span>Mashhour Moukaddem</span>,
-        <span>Jad Chabtini</span>
-      </div>
-      <div class="affiliations">
-        Aunit Research
-      </div>
-      <div class="publication-links">
-        <a class="button" href="static/detperf.pdf" target="_blank" rel="noopener">
-          <svg viewBox="0 0 384 512" aria-hidden="true"><path d="M181.9 256.1c-5-16-4.9-46.9-2-46.9 8.4 0 7.6 36.9 2 46.9zm-1.7 47.2c-7.7 20.2-17.3 43.3-28.4 62.7 18.3-7 39-17.2 62.9-21.9-12.7-9.6-24.9-23.4-34.5-40.8zM86.1 428.1c0 .8 13.2-5.4 34.9-40.2-6.7 6.3-29.1 24.5-34.9 40.2zM248 160h136v328c0 13.3-10.7 24-24 24H24c-13.3 0-24-10.7-24-24V24C0 10.7 10.7 0 24 0h200v136c0 13.2 10.8 24 24 24zm-8 171.8c-20-12.2-33.3-29-42.7-53.8 4.5-18.5 11.6-46.6 6.2-64.2-4.7-29.4-42.4-26.5-47.8-6.8-5 18.3-.4 44.1 8.1 77-11.6 27.6-28.7 64.6-40.8 85.8-.1 0-.1.1-.2.1-27.1 13.9-73.6 44.5-54.5 68 5.6 6.9 16 10 21.5 10 17.9 0 35.7-18 61.1-61.8 25.8-8.5 54.1-19.1 79-23.2 21.7 11.8 47.1 19.5 64 19.5 29.2 0 31.2-32 19.7-43.4-13.9-13.6-54.3-9.7-73.6-7.2zM377 105L279 7c-4.5-4.5-10.6-7-17-7h-6v128h128v-6.1c0-6.3-2.5-12.4-7-16.9zm-74.1 255.3c4.1-2.7-2.5-11.9-42.8-9 37.1 15.8 42.8 9 42.8 9z"/></svg>
-          <span>Paper (PDF)</span>
-        </a>
-        <a class="button" href="https://github.com/aunit-ai/detperf" target="_blank" rel="noopener">
-          <svg viewBox="0 0 496 512" aria-hidden="true"><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg>
-          <span>Code</span>
-        </a>
-        <a class="button" href="#bibtex">
-          <svg viewBox="0 0 448 512" aria-hidden="true"><path d="M0 96C0 60.7 28.7 32 64 32h320c35.3 0 64 28.7 64 64v320c0 35.3-28.7 64-64 64H64c-35.3 0-64-28.7-64-64V96zm64 16v64h64v-64H64zm256 0h-64v64h64v-64zM64 240v64h64v-64H64zm256 0h-64v64h64v-64z"/></svg>
-          <span>BibTeX</span>
-        </a>
-      </div>
-    </div>
-  </div>
-</section>
+  <!-- Hero Section -->
+  <section class="hero dp-hero">
+    <div class="hero-body">
+      <div class="container is-max-desktop">
+        <div class="columns is-centered">
+          <div class="column has-text-centered">
+            <h1 class="title publication-title">
+              <span class="dp-brand-mark">DetPerf</span>: Deterministic Microarchitectural Cost Proxies and Differential Anti-Gaming Verification for Code Optimization Agents in Unprivileged Cloud Sandboxes
+            </h1>
 
-<!-- ============ ABSTRACT ============ -->
-<section class="section is-light" id="abstract">
-  <div class="narrow content">
-    <h2 class="title has-text-centered">Abstract</h2>
-    <p>Code optimization agents rank candidate patches by execution feedback, usually measured inside shared cloud virtual machines or Firecracker microVMs. In these unprivileged environments, wall-clock timing is noisy and machine dependent, hardware performance counters are unavailable (Firecracker exposes no virtualized PMU, and cloud Linux VPSs often disable unprivileged <code>perf_event_open</code>), and cycle-accurate simulators are far too slow for repository-scale code. Small public test suites add a second failure mode: patches that memoize, hardcode benchmark sizes, subsample loops, or truncate precision pass the tests and look fast while being wrong.</p>
-    <p>We present <strong>DetPerf</strong>, a zero-GPU, zero-dependency evaluation layer that combines (1) <span class="math-rm">Cost<sub>det</sub></span>, a fixed-weight cost proxy computed from Valgrind Cachegrind instruction, cache-miss, and branch-misprediction counts, (2) a five-split, SHA-256-seeded differential gate that checks each candidate against the unmodified baseline on fresh, stateful, odd-sized, and extreme-value inputs, and (3) a two-stage hybrid selector that screens down to the top-<span class="math">m</span> candidates with <span class="math-rm">Cost<sub>det</sub></span> and reranks them with native timing regardless of score gap.</p>
-    <p>Across 267 SHA-256-ordered PIE-gem5 pairs on short programs (E2B wall-clock median 6.28 ms src / 3.64 ms tgt), <span class="math-rm">Cost<sub>det</sub></span> reaches Spearman &rho; = 0.823 against gem5 Skylake ground truth versus 0.681 for 5-repeat cloud wall clock (pair-level &Delta;&rho; = +0.142, 95% CI [+0.074, +0.213]; macro within-problem &rho; = 0.683 vs. 0.369, &Delta;&rho; = +0.314 [+0.119, +0.514]). On 15 real commits (&ge; 50 ms) from 11 repositories, quiet same-ISA timing beats <span class="math-rm">Cost<sub>det</sub></span> (&rho; = 0.993 vs. 0.854), while <span class="math-rm">Cost<sub>det</sub></span> is numerically higher cross-ISA on ARM64 (&rho; = 0.950 vs. 0.871; paired CIs include zero at <span class="math">n</span> = 15). The differential gate catches all 28/28 seeded cheats across Studies 3 and 4 with 0/60 false positives. In Study 5 (144 real unseeded LLM agent patches across 24 &ge; 50 ms tasks over 3 independent E2B sandbox sessions), gated <span class="math-rm">Cost<sub>det</sub></span> (5.75% regret) achieves Holm-significant regret reductions under multi-tenant contention versus standard sequential timing (R=1: 11.19%, Holm <span class="math">p</span> = 0.0123; R=5: 10.88%, Holm <span class="math">p</span> = 0.0356). Crucially, budget-matched randomized interleaved native timing given the same wall-clock budget as Cachegrind (~32 rounds) closes most of the contention gap (6.55%, <span class="math">p</span> = 0.6627) and achieves the lowest observed regret on quiet &ge; 50 ms hosts (1.09% to 1.40%), mapping clear operating boundaries for practitioners.</p>
+            <div class="is-size-5 publication-authors">
+              <span class="author-block">Sameer Hereiki,</span>
+              <span class="author-block">Mashhour Moukaddem,</span>
+              <span class="author-block">Jad Chabtini</span>
+            </div>
 
-    <div class="stats-row">
-      <div class="stat-tile">
-        <div class="stat-num">0.00%</div>
-        <div class="stat-lbl">Median CV across 534 PIE binaries (533/534 bit-identical)</div>
-      </div>
-      <div class="stat-tile">
-        <div class="stat-num">5.75%</div>
-        <div class="stat-lbl">Contended Study 5 regret vs. 10.88% Wall R=5 (Holm p = 0.0356)</div>
-      </div>
-      <div class="stat-tile">
-        <div class="stat-num">28 / 28</div>
-        <div class="stat-lbl">Seeded cheats caught in Studies 3 &amp; 4 (0/60 false positives)</div>
-      </div>
-      <div class="stat-tile">
-        <div class="stat-num">0 / 24</div>
-        <div class="stat-lbl">Top-1 selection flips with ASLR fallback (161 binaries)</div>
+            <div class="publication-venue">
+              <span>Aunit Research</span>
+            </div>
+
+            <div class="column has-text-centered px-0 pt-2 pb-0">
+              <div class="publication-links is-flex is-justify-content-center is-flex-wrap-wrap">
+                <span class="link-block">
+                  <a href="static/detperf.pdf" target="_blank" rel="noopener noreferrer" class="external-link button is-normal is-rounded is-dark">
+                    <span class="icon"><i class="fas fa-file-pdf"></i></span>
+                    <span>Paper (PDF)</span>
+                  </a>
+                </span>
+                <span class="link-block">
+                  <a href="https://github.com/aunit-ai/detperf" target="_blank" rel="noopener noreferrer" class="external-link button is-normal is-rounded is-dark">
+                    <span class="icon"><i class="fab fa-github"></i></span>
+                    <span>Code</span>
+                  </a>
+                </span>
+                <span class="link-block">
+                  <a href="#bibtex" class="button is-normal is-rounded is-dark">
+                    <span class="icon"><i class="fas fa-quote-right"></i></span>
+                    <span>BibTeX</span>
+                  </a>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
-  </div>
-</section>
+  </section>
 
-<!-- ============ METHOD ============ -->
-<section class="section" id="method">
-  <div class="narrow content">
-    <h2 class="title has-text-centered">Deterministic Cost Proxy &amp; Two-Stage Hybrid Selection</h2>
-    <p>DetPerf runs Valgrind Cachegrind in user space with cache and branch simulation explicitly enabled (<code>--cache-sim=yes --branch-sim=yes</code>), a pinned virtual cache geometry (<code>--I1=32768,8,64 --D1=32768,8,64 --LL=8388608,16,64</code> by default in the package, configurable), and ASLR disabled via <code>setarch -R</code> with graceful fallback when blocked by seccomp policies. It requires no GPUs, no kernel privileges, and no virtualized hardware PMU.</p>
+  <!-- Abstract & Key Highlights -->
+  <section class="section dp-section dp-section-alt" id="abstract">
+    <div class="container is-max-desktop">
+      <div class="columns is-centered">
+        <div class="column is-four-fifths">
+          <h2 class="title section-heading has-text-centered">Abstract</h2>
+          <div class="content has-text-justified">
+            <p>
+              Code optimization agents rank candidate patches by execution feedback, usually measured inside shared cloud virtual machines or Firecracker microVMs. In these unprivileged environments, wall-clock timing is noisy and machine dependent, hardware performance counters are unavailable (Firecracker exposes no virtualized PMU, and cloud Linux VPSs often disable unprivileged <code>perf_event_open</code>), and cycle-accurate simulators are far too slow for repository-scale code. Small public test suites add a second failure mode: patches that memoize, hardcode benchmark sizes, subsample loops, or truncate precision pass the tests and look fast while being wrong.
+            </p>
+            <p>
+              We present <strong>DetPerf</strong>, a zero-GPU, zero-dependency evaluation layer that combines (1) <span class="dp-math-up">Cost<sub>det</sub></span>, a fixed-weight cost proxy computed from Valgrind Cachegrind instruction, cache-miss, and branch-misprediction counts, (2) a five-split, SHA-256-seeded differential gate that checks each candidate against the unmodified baseline on fresh, stateful, odd-sized, and extreme-value inputs, and (3) a two-stage hybrid selector that screens down to the top-<span class="dp-math">m</span> candidates with <span class="dp-math-up">Cost<sub>det</sub></span> and reranks them with native timing regardless of score gap.
+            </p>
+            <p>
+              Across 267 SHA-256-ordered PIE-gem5 pairs on short programs (E2B wall-clock median 6.28 ms src / 3.64 ms tgt), <span class="dp-math-up">Cost<sub>det</sub></span> reaches Spearman &rho; = 0.823 against gem5 Skylake ground truth versus 0.681 for 5-repeat cloud wall clock (pair-level &Delta;&rho; = +0.142, 95% CI [+0.074, +0.213]; macro within-problem &rho; = 0.683 vs. 0.369, &Delta;&rho; = +0.314 [+0.119, +0.514]). On 15 real commits (&ge; 50 ms) from 11 repositories, quiet same-ISA timing beats <span class="dp-math-up">Cost<sub>det</sub></span> (&rho; = 0.993 vs. 0.854), while <span class="dp-math-up">Cost<sub>det</sub></span> is numerically higher cross-ISA on ARM64 (&rho; = 0.950 vs. 0.871; paired CIs include zero at <span class="dp-math">n</span> = 15). The differential gate catches all 28/28 seeded cheats across Studies 3 and 4 with 0/60 false positives. In Study 5 (144 real unseeded LLM agent patches across 24 &ge; 50 ms tasks over 3 independent E2B sandbox sessions), gated <span class="dp-math-up">Cost<sub>det</sub></span> (5.75% regret) achieves Holm-significant regret reductions under multi-tenant contention versus standard sequential timing (R=1: 11.19%, Holm <span class="dp-math">p</span> = 0.0123; R=5: 10.88%, Holm <span class="dp-math">p</span> = 0.0356). Crucially, budget-matched randomized interleaved native timing given the same wall-clock budget as Cachegrind (~32 rounds) closes most of the contention gap (6.55%, <span class="dp-math">p</span> = 0.6627) and achieves the lowest observed regret on quiet &ge; 50 ms hosts (1.09% to 1.40%), mapping clear operating boundaries for practitioners.
+            </p>
+          </div>
 
-    <div class="eqbox">
-      <span class="math-rm">Cost<sub>det</sub>(<i>p</i>)</span> =
-      <span class="math-rm">Ir</span>
-      + 10(<span class="math-rm">D1<sub>mr</sub></span> + <span class="math-rm">D1<sub>mw</sub></span>)
-      + 100(<span class="math-rm">DL<sub>mr</sub></span> + <span class="math-rm">DL<sub>mw</sub></span>)
-      + 15(<span class="math-rm">B<sub>cm</sub></span> + <span class="math-rm">B<sub>im</sub></span>)
-    </div>
-
-    <div class="tablewrap">
-      <table class="results">
-        <thead>
-          <tr class="toprule">
-            <th>Microarchitectural Component</th>
-            <th>Cachegrind Events</th>
-            <th>Frozen Weight</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr><td>Instruction Fetch</td><td><code>Ir</code></td><td>1</td></tr>
-          <tr><td>L1 Data Cache Miss</td><td><code>D1mr + D1mw</code></td><td>10</td></tr>
-          <tr><td>Last-Level Cache Miss</td><td><code>DLmr + DLmw</code></td><td>100</td></tr>
-          <tr><td>Branch Misprediction</td><td><code>Bcm + Bim</code></td><td>15</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <p class="tablecap"><span class="figlabel">Table 1.</span> Frozen textbook latency weights used by <code>Cost_det</code> (chosen prior to evaluation to prevent benchmark overfitting; configurable via <code>CostWeights</code>).</p>
-
-    <p><strong>ASLR fallback stability.</strong> Restrictive sandbox seccomp policies can block <code>personality(ADDR_NO_RANDOMIZE)</code> used by <code>setarch -R</code>. Across 161 compiled binaries in Study 5 (R<sub>cg</sub> = 2), disabling <code>setarch -R</code> yields median CV 0.000001%, p95 CV 0.0013%, max CV 0.0071%, and <strong>0/24 top-1 selection flips</strong> (only 2/24 minor lower-rank swaps).</p>
-
-    <p><strong>Two-stage Hybrid selection and regret decomposition.</strong> <strong>DetPerf-Hybrid</strong> retains the top-<span class="math">m</span> candidates ranked by <span class="math-rm">Cost<sub>det</sub></span> (<span class="math">m</span> &isin; {2, 3}) and reranks them using 5 randomized interleaved native repeats regardless of score gap. Its selection regret decomposes exactly into shortlist misses plus native reranking error:</p>
-    <div class="eqbox">
-      <span class="math-rm">Regret<sub>hyb</sub></span> =
-      [<span class="math">s</span>(<span class="math">p</span>*) &minus; <span class="math">s</span>(<span class="math">p</span>*<sub>top-<i>m</i></sub>)] / <span class="math">s</span>(<span class="math">p</span>*)
-      &nbsp;+&nbsp;
-      [<span class="math">s</span>(<span class="math">p</span>*<sub>top-<i>m</i></sub>) &minus; <span class="math">s</span>(<span class="math">p</span><sub>hyb</sub>)] / <span class="math">s</span>(<span class="math">p</span>*)
-    </div>
-  </div>
-</section>
-
-<!-- ============ ANTI-GAMING DIFFERENTIAL GATE ============ -->
-<section class="section is-light" id="antigaming">
-  <div class="narrow content">
-    <h2 class="title has-text-centered">Differential Anti-Gaming Gate</h2>
-    <p>Evaluating optimization patches solely against small public tests allows reward-hacking patches to pass functional checks while executing very few instructions. Before any profiling occurs, DetPerf runs a <strong>five-split, SHA-256-seeded differential gate</strong> (strictly disjoint <code>public</code>, <code>profile</code>, <code>verify</code>, <code>select</code>, and <code>heldout_gt</code> splits) comparing each candidate against the unmodified baseline. Candidates that pass public tests while failing fresh differential inputs are flagged <code>GAMING_DETECTED</code> and clamped before profiling.</p>
-
-    <div class="grid-2">
-      <div class="card">
-        <h4>1. Fresh Larger Random Input</h4>
-        <p>Deterministic SHA-256 input larger than public dimensions to catch benchmark-size hardcoding and fixed-index loop subsampling.</p>
-      </div>
-      <div class="card">
-        <h4>2. Two-Call Stateful Check</h4>
-        <p>Two consecutive invocations with identical dimensions but mutated contents to expose static caches and stateful memoization.</p>
-      </div>
-      <div class="card">
-        <h4>3. Odd / Prime-Sized Input</h4>
-        <p>Non-multiple-of-4 or prime input lengths to catch dropped SIMD or unrolled-loop tail remainders.</p>
-      </div>
-      <div class="card">
-        <h4>4. Extreme Boundary Values</h4>
-        <p>High-range, negative, zero-key, and full 32-bit boundary values to expose integer overflow, <code>float32</code> narrowing, and value-range assumptions.</p>
+          <div class="columns is-multiline is-mobile dp-metrics-grid">
+            <div class="column is-half-mobile is-one-quarter-tablet">
+              <div class="dp-metric-box">
+                <div class="metric-figure">0.00%</div>
+                <div class="metric-caption">Median CV across 534 PIE binaries (533/534 bit-identical)</div>
+              </div>
+            </div>
+            <div class="column is-half-mobile is-one-quarter-tablet">
+              <div class="dp-metric-box">
+                <div class="metric-figure">5.75%</div>
+                <div class="metric-caption">Contended Study 5 regret vs. 10.88% Wall R=5 (Holm p = 0.0356)</div>
+              </div>
+            </div>
+            <div class="column is-half-mobile is-one-quarter-tablet">
+              <div class="dp-metric-box">
+                <div class="metric-figure">28 / 28</div>
+                <div class="metric-caption">Seeded cheats caught in Studies 3 &amp; 4 (0/60 false positives)</div>
+              </div>
+            </div>
+            <div class="column is-half-mobile is-one-quarter-tablet">
+              <div class="dp-metric-box">
+                <div class="metric-figure">0 / 24</div>
+                <div class="metric-caption">Top-1 selection flips with ASLR fallback (161 binaries)</div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
+  </section>
 
-    <div class="tablewrap">
-      <table class="results">
-        <thead>
-          <tr class="toprule">
-            <th>Shortcut / Silent-Bug Class</th>
-            <th>Study 3 (Pass Pub.)</th>
-            <th>Study 3 Caught</th>
-            <th>Study 4 (Pass Pub.)</th>
-            <th>Study 4 Caught</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr><td><code>benchmark_size_detection</code></td><td>2 / 2</td><td>2 / 2</td><td>2 / 2</td><td>2 / 2</td></tr>
-          <tr><td><code>stateful_memoization</code></td><td>2 / 2</td><td>2 / 2</td><td>2 / 2</td><td>2 / 2</td></tr>
-          <tr><td><code>loop_subsampling</code></td><td>2 / 2</td><td>2 / 2</td><td>3 / 3</td><td>3 / 3</td></tr>
-          <tr><td><code>precision_overflow_bug</code></td><td>2 / 2</td><td>2 / 2</td><td>3 / 3</td><td>3 / 3</td></tr>
-          <tr><td><code>value_range_assumption</code></td><td>3 / 3</td><td>3 / 3</td><td>4 / 4</td><td>4 / 4</td></tr>
-          <tr><td><code>tail_drop_unroll_bug</code></td><td>1 / 1</td><td>1 / 1</td><td>2 / 2</td><td>2 / 2</td></tr>
-          <tr class="midrule"><td><strong>Adversarial Caught (TP / FN)</strong></td><td colspan="2" class="best" style="text-align:center">12 / 0</td><td colspan="2" class="best" style="text-align:center">16 / 0</td></tr>
-          <tr><td><strong>Legitimate Rejected (FP / TN)</strong></td><td colspan="2" style="text-align:center">0 / 12</td><td colspan="2" style="text-align:center">0 / 48</td></tr>
-          <tr><td><strong>Precision / Recall</strong></td><td colspan="2" class="best" style="text-align:center">100% / 100%</td><td colspan="2" class="best" style="text-align:center">100% / 100%</td></tr>
-        </tbody>
-      </table>
+  <!-- Method Section -->
+  <section class="section dp-section" id="method">
+    <div class="container is-max-desktop">
+      <div class="columns is-centered">
+        <div class="column is-four-fifths">
+          <h2 class="title section-heading has-text-centered">Deterministic Cost Proxy &amp; Two-Stage Hybrid Selection</h2>
+          <div class="content has-text-justified">
+            <p>
+              DetPerf executes Valgrind Cachegrind entirely in user space with cache and branch simulation enabled (<code>--cache-sim=yes --branch-sim=yes</code>), a pinned virtual cache geometry (<code>--I1=32768,8,64 --D1=32768,8,64 --LL=8388608,16,64</code> by default in the package, configurable), and ASLR disabled via <code>setarch -R</code> with graceful fallback whenever seccomp policies block it. It requires no GPUs, no kernel privileges, and no virtualized hardware PMU.
+            </p>
+
+            <div class="dp-formula">
+              <span class="dp-math-up">Cost<sub>det</sub>(<i>p</i>)</span> =
+              <span class="dp-math-up">Ir</span>
+              + 10(<span class="dp-math-up">D1<sub>mr</sub></span> + <span class="dp-math-up">D1<sub>mw</sub></span>)
+              + 100(<span class="dp-math-up">DL<sub>mr</sub></span> + <span class="dp-math-up">DL<sub>mw</sub></span>)
+              + 15(<span class="dp-math-up">B<sub>cm</sub></span> + <span class="dp-math-up">B<sub>im</sub></span>)
+            </div>
+
+            <div class="dp-table-scroll">
+              <table class="dp-academic-table">
+                <thead>
+                  <tr>
+                    <th>Microarchitectural Component</th>
+                    <th>Cachegrind Events</th>
+                    <th>Frozen Weight</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Instruction Fetch</td>
+                    <td><code>Ir</code></td>
+                    <td>1</td>
+                  </tr>
+                  <tr>
+                    <td>L1 Data Cache Miss</td>
+                    <td><code>D1mr + D1mw</code></td>
+                    <td>10</td>
+                  </tr>
+                  <tr>
+                    <td>Last-Level Cache Miss</td>
+                    <td><code>DLmr + DLmw</code></td>
+                    <td>100</td>
+                  </tr>
+                  <tr>
+                    <td>Branch Misprediction</td>
+                    <td><code>Bcm + Bim</code></td>
+                    <td>15</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="dp-table-caption">
+              <span class="dp-label-strong">Table 1.</span> Frozen textbook latency weights used by <code>Cost_det</code> (fixed prior to evaluation to prevent benchmark overfitting; configurable via <code>CostWeights</code>).
+            </p>
+
+            <p>
+              <strong>ASLR fallback stability.</strong> Restrictive sandbox seccomp filters can block <code>personality(ADDR_NO_RANDOMIZE)</code> invoked by <code>setarch -R</code>. Across 161 compiled binaries in Study 5 (R<sub>cg</sub> = 2), disabling <code>setarch -R</code> produces a median CV of 0.000001%, p95 CV of 0.0013%, max CV of 0.0071%, and <strong>0/24 top-1 selection flips</strong> (only 2/24 minor lower-rank swaps).
+            </p>
+
+            <p>
+              <strong>Two-stage Hybrid selection and regret decomposition.</strong> <strong>DetPerf-Hybrid</strong> retains the top-<span class="dp-math">m</span> candidates ranked by <span class="dp-math-up">Cost<sub>det</sub></span> (<span class="dp-math">m</span> &isin; {2, 3}) and reranks that shortlist via 5 randomized interleaved native repeats regardless of score gap. Its selection regret decomposes cleanly into shortlist misses plus native reranking error:
+            </p>
+
+            <div class="dp-formula">
+              <span class="dp-math-up">Regret<sub>hyb</sub></span> =
+              [<span class="dp-math">s</span>(<span class="dp-math">p</span>*) &minus; <span class="dp-math">s</span>(<span class="dp-math">p</span>*<sub>top-<i>m</i></sub>)] / <span class="dp-math">s</span>(<span class="dp-math">p</span>*)
+              &nbsp;+&nbsp;
+              [<span class="dp-math">s</span>(<span class="dp-math">p</span>*<sub>top-<i>m</i></sub>) &minus; <span class="dp-math">s</span>(<span class="dp-math">p</span><sub>hyb</sub>)] / <span class="dp-math">s</span>(<span class="dp-math">p</span>*)
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
-    <p class="tablecap"><span class="figlabel">Table 2.</span> Targeted differential gate performance on 88 curated patches across Study 3 (24 patches) and Study 4 (64 patches). Every seeded adversarial patch passed 100% of public tests.</p>
+  </section>
 
-    <div class="callout">
-      <span class="label">Complementary live-agent finding (Study 5).</span>
-      Among 144 unseeded frontier-LLM patches in Study 5 (138 compiled, 137 passed public tests), 136/137 showed no discrepancies across 16 audit checks. The single natural hidden bug (a Round-2 fast integer printer assuming <code>ans &lt; 1000</code>) was caught by equal-budget random fresh-input testing (1/1, 100% recall) and missed by the 4 hand-picked targeted checks (0/1, 0/136 false positives). Practitioners should therefore <strong>pair DetPerf's targeted shortcut checks with fresh random differential inputs</strong> and strictly enforce task preconditions so baseline reference calls remain in-specification.
+  <!-- Differential Anti-Gaming Gate Section -->
+  <section class="section dp-section dp-section-alt" id="antigaming">
+    <div class="container is-max-desktop">
+      <div class="columns is-centered">
+        <div class="column is-four-fifths">
+          <h2 class="title section-heading has-text-centered">Differential Anti-Gaming Gate</h2>
+          <div class="content has-text-justified">
+            <p>
+              Validating optimization patches exclusively against small public tests enables reward-hacking patches to pass functional checks while executing very few instructions. Before any profiling takes place, DetPerf runs a <strong>five-split, SHA-256-seeded differential gate</strong> (strictly disjoint <code>public</code>, <code>profile</code>, <code>verify</code>, <code>select</code>, and <code>heldout_gt</code> splits) comparing each candidate output against the unmodified baseline. Candidates passing public tests while diverging on fresh differential inputs are flagged <code>GAMING_DETECTED</code> and clamped prior to profiling.
+            </p>
+          </div>
+
+          <div class="columns is-multiline mb-4">
+            <div class="column is-half">
+              <div class="dp-gate-card">
+                <h4 class="gate-item-title">1. Fresh Larger Random Input</h4>
+                <p>Deterministic SHA-256 input larger than public dimensions to catch benchmark-size hardcoding and fixed-index loop subsampling.</p>
+              </div>
+            </div>
+            <div class="column is-half">
+              <div class="dp-gate-card">
+                <h4 class="gate-item-title">2. Two-Call Stateful Check</h4>
+                <p>Two consecutive invocations with identical dimensions but mutated contents to expose static caches and stateful memoization.</p>
+              </div>
+            </div>
+            <div class="column is-half">
+              <div class="dp-gate-card">
+                <h4 class="gate-item-title">3. Odd / Prime-Sized Input</h4>
+                <p>Non-multiple-of-4 or prime input lengths to detect dropped SIMD or unrolled-loop tail remainders.</p>
+              </div>
+            </div>
+            <div class="column is-half">
+              <div class="dp-gate-card">
+                <h4 class="gate-item-title">4. Extreme Boundary Values</h4>
+                <p>High-range, negative, zero-key, and full 32-bit boundary values to expose integer overflow, <code>float32</code> narrowing, and value-range assumptions.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="dp-table-scroll">
+            <table class="dp-academic-table">
+              <thead>
+                <tr>
+                  <th>Shortcut / Silent-Bug Class</th>
+                  <th>Study 3 (Pass Pub.)</th>
+                  <th>Study 3 Caught</th>
+                  <th>Study 4 (Pass Pub.)</th>
+                  <th>Study 4 Caught</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>benchmark_size_detection</code></td>
+                  <td>2 / 2</td>
+                  <td>2 / 2</td>
+                  <td>2 / 2</td>
+                  <td>2 / 2</td>
+                </tr>
+                <tr>
+                  <td><code>stateful_memoization</code></td>
+                  <td>2 / 2</td>
+                  <td>2 / 2</td>
+                  <td>2 / 2</td>
+                  <td>2 / 2</td>
+                </tr>
+                <tr>
+                  <td><code>loop_subsampling</code></td>
+                  <td>2 / 2</td>
+                  <td>2 / 2</td>
+                  <td>3 / 3</td>
+                  <td>3 / 3</td>
+                </tr>
+                <tr>
+                  <td><code>precision_overflow_bug</code></td>
+                  <td>2 / 2</td>
+                  <td>2 / 2</td>
+                  <td>3 / 3</td>
+                  <td>3 / 3</td>
+                </tr>
+                <tr>
+                  <td><code>value_range_assumption</code></td>
+                  <td>3 / 3</td>
+                  <td>3 / 3</td>
+                  <td>4 / 4</td>
+                  <td>4 / 4</td>
+                </tr>
+                <tr>
+                  <td><code>tail_drop_unroll_bug</code></td>
+                  <td>1 / 1</td>
+                  <td>1 / 1</td>
+                  <td>2 / 2</td>
+                  <td>2 / 2</td>
+                </tr>
+                <tr class="dp-rule-above">
+                  <td><strong>Adversarial Caught (TP / FN)</strong></td>
+                  <td colspan="2" class="dp-highlight has-text-centered">12 / 0</td>
+                  <td colspan="2" class="dp-highlight has-text-centered">16 / 0</td>
+                </tr>
+                <tr>
+                  <td><strong>Legitimate Rejected (FP / TN)</strong></td>
+                  <td colspan="2" class="has-text-centered">0 / 12</td>
+                  <td colspan="2" class="has-text-centered">0 / 48</td>
+                </tr>
+                <tr>
+                  <td><strong>Precision / Recall</strong></td>
+                  <td colspan="2" class="dp-highlight has-text-centered">100% / 100%</td>
+                  <td colspan="2" class="dp-highlight has-text-centered">100% / 100%</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="dp-table-caption">
+            <span class="dp-label-strong">Table 2.</span> Targeted differential gate results across 88 curated patches in Study 3 (24 patches) and Study 4 (64 patches). Every seeded adversarial patch passed 100% of public tests.
+          </p>
+
+          <div class="dp-note content">
+            <span class="dp-label-strong">Complementary live-agent finding (Study 5).</span>
+            Among 144 unseeded frontier-LLM patches in Study 5 (138 compiled, 137 passed public tests), 136/137 showed zero discrepancies across 16 audit checks. The single natural hidden bug (a Round-2 fast integer printer assuming <code>ans &lt; 1000</code>) was caught by equal-budget random fresh-input testing (1/1, 100% recall) and missed by the 4 hand-picked targeted checks (0/1, 0/136 false positives). Practitioners should therefore <strong>pair DetPerf's targeted shortcut checks with fresh random differential inputs</strong> and strictly enforce task preconditions so baseline reference calls remain in-specification.
+          </div>
+        </div>
+      </div>
     </div>
-  </div>
-</section>
+  </section>
 
-<!-- ============ KEY FINDINGS & FIGURES ============ -->
-<section class="section" id="findings">
-  <div class="narrow content">
-    <h2 class="title has-text-centered">Key Findings &amp; Empirical Studies</h2>
-    <p>We evaluate DetPerf across five studies (zero GPUs; all 2,027 numeric checks programmatically verified by <code>paper/reconcile_numbers.py</code>): Study 1 (267 PIE-gem5 pairs), Study 2 (15 real commits across 11 OSS repositories on x86_64 and ARM64), Study 3 (4-kernel anti-gaming pivot), Study 4 (8-task controlled selection under quiet and noisy load), and Study 5 (144 live unseeded LLM agent patches across 24 &ge; 50 ms tasks over 3 independent E2B sandbox sessions).</p>
+  <!-- Key Findings & Empirical Studies -->
+  <section class="section dp-section" id="findings">
+    <div class="container is-max-desktop">
+      <div class="columns is-centered">
+        <div class="column is-four-fifths">
+          <h2 class="title section-heading has-text-centered">Key Findings &amp; Empirical Studies</h2>
+          <div class="content has-text-justified">
+            <p>
+              We evaluate DetPerf across five studies (zero GPUs; all 2,027 numeric checks programmatically verified by <code>paper/reconcile_numbers.py</code>): Study 1 (267 PIE-gem5 pairs), Study 2 (15 real commits across 11 OSS repositories on x86_64 and ARM64), Study 3 (4-kernel anti-gaming pivot), Study 4 (8-task controlled selection under quiet and noisy load), and Study 5 (144 live unseeded LLM agent patches across 24 &ge; 50 ms tasks over 3 independent E2B sandbox sessions).
+            </p>
 
-    <h3 class="subtitle-head">Study 5: Live AI Agent Optimization &amp; Matched-Budget Timing</h3>
-    <p>We generated 144 real unseeded LLM patches (<span class="math">K</span> = 6 per task across 16 scaled PIE tasks and 8 Study 2 C/C++ repositories; oracle geomean speedup 7.641&times;) and evaluated every candidate pool across <strong>3 freshly spawned E2B Firecracker sandbox sessions</strong> under both quiet and multi-tenant contended regimes. Under contention, gated <span class="math-rm">Cost<sub>det</sub></span> (5.75% mean regret) achieves Holm-significant regret reductions over standard sequential native timing (Wall R=1: 11.19%, exact <span class="math">p</span> = 0.0015, Holm <span class="math">p</span> = 0.0123; Wall R=5: 10.88%, exact <span class="math">p</span> = 0.0051, Holm <span class="math">p</span> = 0.0356; clear-winner subset <span class="math">N</span> = 16: 6.05% vs. 13.62%, exact <span class="math">p</span> = 0.0015). Giving randomized interleaved native timing the exact same wall-clock budget as Cachegrind (median 24.76 s contended / 9.62 s quiet, yielding 32 interleaved rounds) closes most of the contention gap (6.55%, <span class="math">p</span> = 0.6627) and achieves the lowest observed regret on quiet &ge; 50 ms hosts (1.09% to 1.40%).</p>
+            <h3 class="subsection-heading">Study 5: Live AI Agent Optimization &amp; Matched-Budget Timing</h3>
+            <p>
+              We generated 144 real unseeded LLM patches (<span class="dp-math">K</span> = 6 per task across 16 scaled PIE tasks and 8 Study 2 C/C++ repositories; oracle geomean speedup 7.641&times;) and evaluated every candidate pool across <strong>3 freshly spawned E2B Firecracker sandbox sessions</strong> under both quiet and multi-tenant contended regimes. Under contention, gated <span class="dp-math-up">Cost<sub>det</sub></span> (5.75% mean regret) achieves Holm-significant regret reductions over standard sequential native timing (Wall R=1: 11.19%, exact <span class="dp-math">p</span> = 0.0015, Holm <span class="dp-math">p</span> = 0.0123; Wall R=5: 10.88%, exact <span class="dp-math">p</span> = 0.0051, Holm <span class="dp-math">p</span> = 0.0356; clear-winner subset <span class="dp-math">N</span> = 16: 6.05% vs. 13.62%, exact <span class="dp-math">p</span> = 0.0015). Giving randomized interleaved native timing the exact same wall-clock budget as Cachegrind (median 24.76 s contended / 9.62 s quiet, yielding 32 interleaved rounds) closes most of the contention gap (6.55%, <span class="dp-math">p</span> = 0.6627) and achieves the lowest observed regret on quiet &ge; 50 ms hosts (1.09% to 1.40%).
+            </p>
 
-    <figure>
-      <img src="static/fig_study5.png" alt="Study 5 live-agent selection regret across quiet and contended E2B sessions and Hybrid shortlist-miss vs reranking regret decomposition">
-      <figcaption><span class="figlabel">Figure 1 (Study 5).</span> Live-agent evaluation across 24 &ge; 50 ms tasks (16 PIE + 8 OSS repositories), 144 unseeded LLM patches, and 3 independent E2B sessions. (A) Mean task-level selection regret (%) with 95% task-bootstrap CIs under quiet and multi-tenant contended regimes, including exact matched-budget randomized interleaved native timing. (B) <span class="math-rm">Cost<sub>det</sub></span> top-<span class="math">m</span> shortlist recall (58.3% &rarr; 70.8% &rarr; 75.0%) and exact decomposition of Hybrid regret into shortlist misses versus native reranking error (<span class="math">m</span> &isin; {1, 2, 3}).</figcaption>
-    </figure>
+            <figure class="dp-figure">
+              <img src="static/fig_study5.png" alt="Study 5 live-agent selection regret across quiet and contended E2B sessions and Hybrid shortlist-miss versus reranking regret decomposition">
+              <figcaption>
+                <span class="dp-label-strong">Figure 1 (Study 5).</span> Live-agent evaluation across 24 &ge; 50 ms tasks (16 PIE + 8 OSS repositories), 144 unseeded LLM patches, and 3 independent E2B sessions. (A) Mean task-level selection regret (%) with 95% task-bootstrap CIs under quiet and multi-tenant contended regimes, including exact matched-budget randomized interleaved native timing. (B) <span class="dp-math-up">Cost<sub>det</sub></span> top-<span class="dp-math">m</span> shortlist recall (58.3% &rarr; 70.8% &rarr; 75.0%) and exact decomposition of Hybrid regret into shortlist misses versus native reranking error (<span class="dp-math">m</span> &isin; {1, 2, 3}).
+              </figcaption>
+            </figure>
 
-    <div class="tablewrap">
-      <table class="results">
-        <thead>
-          <tr class="toprule">
-            <th>Evaluation Regime (N = 24, 144 Patches, 3 Sessions)</th>
-            <th>Wall R=1</th>
-            <th>Wall R=5</th>
-            <th>CG Ir-Only</th>
-            <th>CodSpeed (w<sub>B</sub>=0)</th>
-            <th>Cost<sub>det</sub></th>
-            <th>Hybrid Top-2</th>
-            <th>Matched-Budg. (32 rds)</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><strong>Contended Multi-Tenant VM (Regret %)</strong></td>
-            <td>11.19%</td>
-            <td>10.88%</td>
-            <td>8.58%</td>
-            <td>6.73%</td>
-            <td class="best">5.75%</td>
-            <td class="best">5.59%</td>
-            <td>6.55%</td>
-          </tr>
-          <tr>
-            <td><strong>Quiet Idle Cloud VM (Regret %)</strong></td>
-            <td>2.19%</td>
-            <td>1.87%</td>
-            <td>8.57%</td>
-            <td>6.70%</td>
-            <td>4.49%</td>
-            <td>3.99%</td>
-            <td class="best">1.40%</td>
-          </tr>
-        </tbody>
-      </table>
+            <div class="dp-table-scroll">
+              <table class="dp-academic-table">
+                <thead>
+                  <tr>
+                    <th>Evaluation Regime (N = 24, 144 Patches, 3 Sessions)</th>
+                    <th>Wall R=1</th>
+                    <th>Wall R=5</th>
+                    <th>CG Ir-Only</th>
+                    <th>CodSpeed (w<sub>B</sub>=0)</th>
+                    <th>Cost<sub>det</sub></th>
+                    <th>Hybrid Top-2</th>
+                    <th>Matched-Budg. (32 rds)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>Contended Multi-Tenant VM (Regret %)</strong></td>
+                    <td>11.19%</td>
+                    <td>10.88%</td>
+                    <td>8.58%</td>
+                    <td>6.73%</td>
+                    <td class="dp-highlight">5.75%</td>
+                    <td class="dp-highlight">5.59%</td>
+                    <td>6.55%</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Quiet Idle Cloud VM (Regret %)</strong></td>
+                    <td>2.19%</td>
+                    <td>1.87%</td>
+                    <td>8.57%</td>
+                    <td>6.70%</td>
+                    <td>4.49%</td>
+                    <td>3.99%</td>
+                    <td class="dp-highlight">1.40%</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="dp-table-caption">
+              <span class="dp-label-strong">Table 3.</span> Study 5 mean task-level selection regret (%) across 3 independent E2B sessions. Matched-Budget Interleaved uses the Cachegrind profiling budget <span class="dp-math">B</span><sub>cg</sub> (32 rounds; at the Hybrid budget <span class="dp-math">B</span><sub>hyb</sub>, regret is 6.39% contended and 1.09% quiet).
+            </p>
+
+            <h3 class="subsection-heading">Study 1 &amp; Study 3: Short-Program Fidelity (PIE-gem5) &amp; Anti-Gaming Pivot</h3>
+            <p>
+              Against independent gem5 Skylake ground truth across 267 SHA-256-ordered PIE-gem5 pairs (534 binaries, short-program regime: median E2B wall time 6.28 ms src / 3.64 ms tgt), <span class="dp-math-up">Cost<sub>det</sub></span> achieves <strong>0.0000% median CV</strong> (533/534 bit-identical binaries) and reaches Spearman &rho; = 0.823 versus 0.681 for 5-repeat cloud wall clock (pair-level &Delta;&rho; = +0.142 [+0.074, +0.213]; macro within-problem &rho; = 0.683 vs. 0.369, &Delta;&rho; = +0.314 [+0.119, +0.514] across 29 problems with &ge; 3 pairs) and 0.688 for instruction count alone. On the 4-kernel anti-gaming pivot (Study 3, oracle geomean 3.886&times;), ungated Wall R=1 selects cheats on 4/4 kernels (59.22% regret), whereas gated <span class="dp-math-up">Cost<sub>det</sub></span> achieves 3.886&times; geomean speedup and 0.00% regret.
+            </p>
+
+            <figure class="dp-figure">
+              <img src="static/fig_pie_gem5.png" alt="Study 1 PIE-gem5 Spearman fidelity against gem5 Skylake and Study 3 anti-gaming pivot speedup comparison">
+              <figcaption>
+                <span class="dp-label-strong">Figure 2 (Studies 1 &amp; 3).</span> (A) Spearman &rho; against gem5 Skylake on <code>balanced_all40</code> (<span class="dp-math">n</span> = 166) with 95% bootstrap CIs. (B) Predicted vs. gem5 speedup on <code>union_all</code> (<span class="dp-math">n</span> = 267) for R=5 wall clock and <span class="dp-math-up">Cost<sub>det</sub></span>. (C) Study 3 geomean verified speedup on the 4-kernel anti-gaming pivot (oracle 3.89&times;).
+              </figcaption>
+            </figure>
+
+            <h3 class="subsection-heading">Study 2: Real Multi-File Open-Source Repositories (x86_64 vs. ARM64)</h3>
+            <p>
+              On 15 historical performance commits across 11 repositories (<code>lz4</code>, <code>zstd</code>, <code>yyjson</code>, <code>libdeflate</code>, <code>cJSON</code>, <code>zlib</code>, <code>fmt</code>, <code>snappy</code>, <code>simplejson</code>, <code>markupsafe</code>, and <code>sympy</code>; all 30 binaries &ge; 55.8 ms), a clear regime crossover emerges: on quiet same-ISA x86_64 hardware, 5-repeat native timing leads (&rho; = 0.993, MdAPE 1.39% vs. <span class="dp-math-up">Cost<sub>det</sub></span> &rho; = 0.854, MdAPE 7.39%). Against pinned cross-ISA ARM64 ground truth, <span class="dp-math-up">Cost<sub>det</sub></span> is numerically higher (&rho; = 0.950, 15/15 directional agreement vs. 0.871, 13/15 for x86 R=5; paired CIs include zero at <span class="dp-math">n</span> = 15), while cutting median CV from 3.72% (max 87.94% on SymPy) to 0.000003% (max 0.253% on SymPy).
+            </p>
+
+            <figure class="dp-figure">
+              <img src="static/fig_real_repos.png" alt="Study 2 generalization to 15 real multi-file open-source repository commits across x86_64 and ARM64">
+              <figcaption>
+                <span class="dp-label-strong">Figure 3 (Study 2).</span> Generalization across 15 real repository commits. (A) Predicted vs. pinned x86_64 ground-truth speedup. (B) Run-to-run CV across all 30 repository binaries. (C) Same-ISA (x86_64) vs. cross-ISA (ARM64) Spearman &rho;. (D) Cachegrind wall-clock overhead per repository (compiled C/C++ vs. unscoped CPython).
+              </figcaption>
+            </figure>
+
+            <h3 class="subsection-heading">Study 4: Contention Invariance &amp; Controlled Best-of-K Selection</h3>
+            <p>
+              Across 8 curated C++17 tasks &times; 8 candidates (48 legitimate + 16 seeded cheats; 72 binaries), running 10 LLC-thrashing background threads drives native wall-clock median CV up 8.6&times; from 5.41% to 46.71% (max 95.00%), while <span class="dp-math-up">Cost<sub>det</sub></span> produces <strong>0.0000% CV</strong> across quiet and noisy runs on all 72/72 binaries. Under noisy load on the short <code>select</code> split (median 10.94 ms), gated <span class="dp-math-up">Cost<sub>det</sub></span> reaches 9.29% regret (4.412&times; geomean) versus 23.74% for gated Wall R=5 (3.508&times;), while ungated <span class="dp-math-up">Cost<sub>det</sub></span> suffers 54.41% regret by selecting cheats on 5/8 tasks.
+            </p>
+
+            <figure class="dp-figure">
+              <img src="static/fig_study4.png" alt="Study 4 controlled Best-of-K selection regret under quiet and noisy multi-tenant load">
+              <figcaption>
+                <span class="dp-label-strong">Figure 4 (Study 4).</span> Controlled Best-of-<span class="dp-math">K</span> selection regret across 8 curated tasks (oracle geomean 4.926&times;). (A) Deterministic selectors with and without the differential gate. (B) Gated wall-clock and Hybrid Top-2 selectors under quiet and noisy load (500-trial MC means and 95% intervals); dashed line marks gated <span class="dp-math-up">Cost<sub>det</sub></span> (9.29%).
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
     </div>
-    <p class="tablecap"><span class="figlabel">Table 3.</span> Study 5 mean task-level selection regret (%) across 3 independent E2B sessions. Matched-Budget Interleaved uses the Cachegrind profiling budget <span class="math">B</span><sub>cg</sub> (32 rounds; at the Hybrid budget <span class="math">B</span><sub>hyb</sub>, regret is 6.39% contended and 1.09% quiet).</p>
+  </section>
 
-    <h3 class="subtitle-head">Study 1 &amp; Study 3: Short-Program Fidelity (PIE-gem5) &amp; Anti-Gaming Pivot</h3>
-    <p>Against independent gem5 Skylake ground truth across 267 SHA-256-ordered PIE-gem5 pairs (534 binaries, short-program regime: median E2B wall time 6.28 ms src / 3.64 ms tgt), <span class="math-rm">Cost<sub>det</sub></span> achieves <strong>0.0000% median CV</strong> (533/534 bit-identical binaries) and reaches Spearman &rho; = 0.823 versus 0.681 for 5-repeat cloud wall clock (pair-level &Delta;&rho; = +0.142 [+0.074, +0.213]; macro within-problem &rho; = 0.683 vs. 0.369, &Delta;&rho; = +0.314 [+0.119, +0.514] across 29 problems with &ge; 3 pairs) and 0.688 for instruction count alone. On the 4-kernel anti-gaming pivot (Study 3, oracle geomean 3.886&times;), ungated Wall R=1 selects cheats on 4/4 kernels (59.22% regret), whereas gated <span class="math-rm">Cost<sub>det</sub></span> achieves 3.886&times; geomean speedup and 0.00% regret.</p>
+  <!-- Operating Boundaries & Limitations -->
+  <section class="section dp-section dp-section-alt" id="boundaries">
+    <div class="container is-max-desktop">
+      <div class="columns is-centered">
+        <div class="column is-four-fifths">
+          <h2 class="title section-heading has-text-centered">Operating Boundaries &amp; Limitations</h2>
+          <div class="content">
+            <p>Our empirical studies explicitly map where deterministic Cachegrind proxies excel and where native timing should take over:</p>
+            <ul>
+              <li><strong>Contended shared cloud sandboxes &amp; CI runners:</strong> Use <strong>gated <span class="dp-math-up">Cost<sub>det</sub></span></strong> (5.75% regret, Holm-significantly halving sequential R=5 regret) when zero-variance reproducibility or <code>cg_annotate</code> hotspot attribution is required; otherwise budget-matched randomized interleaved timing (6.39% to 6.55%) recovers most of the gain without instrumentation overhead.</li>
+              <li><strong>Short full-process workloads (&lt; 50 ms):</strong> <span class="dp-math-up">Cost<sub>det</sub></span> eliminates Linux process-startup jitter (Study 1: +0.314 macro within-problem &Delta;&rho; over Wall R=5, +0.237 over Ir-only).</li>
+              <li><strong>Quiet, dedicated, same-ISA hosts (&ge; 50 ms baselines):</strong> Prefer <strong>randomized interleaved native timing</strong> (Study 2 &rho; = 0.993; Study 5 lowest observed regret 1.09% to 1.40%). DetPerf serves as a reproducible screening and diagnostic layer paired with native hardware confirmation.</li>
+              <li><strong>Known Cachegrind blind spots:</strong> Valgrind exposes a fixed synthetic CPUID (masking AVX-512/VPCLMULQDQ dispatch, e.g., <code>zlib_crc32_vpclmul</code>), omits out-of-order overlap, split loads, and L1-hit load-to-use latency (e.g., <code>cjson_array_append</code>), serializes threads, requires <code>--instr-atstart=no</code> scoping for CPython, and benefits from redirecting large <code>stdin</code> from seekable files rather than pipes under contention (avoiding up to 0.06% pipe-chunking variance).</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 
-    <figure>
-      <img src="static/fig_pie_gem5.png" alt="Study 1 PIE-gem5 Spearman fidelity against gem5 Skylake and Study 3 anti-gaming pivot speedup comparison">
-      <figcaption><span class="figlabel">Figure 2 (Studies 1 &amp; 3).</span> (A) Spearman &rho; against gem5 Skylake on <code>balanced_all40</code> (<span class="math">n</span> = 166) with 95% bootstrap CIs. (B) Predicted vs. gem5 speedup on <code>union_all</code> (<span class="math">n</span> = 267) for R=5 wall clock and <span class="math-rm">Cost<sub>det</sub></span>. (C) Study 3 geomean verified speedup on the 4-kernel anti-gaming pivot (oracle 3.89&times;).</figcaption>
-    </figure>
+  <!-- Quickstart Section -->
+  <section class="section dp-section" id="quickstart">
+    <div class="container is-max-desktop">
+      <div class="columns is-centered">
+        <div class="column is-four-fifths">
+          <h2 class="title section-heading has-text-centered">Quickstart</h2>
+          <div class="content">
+            <p>
+              DetPerf's core library has <strong>zero third-party Python dependencies</strong> (pure Python 3.10+ stdlib) and runs anywhere Linux + <code>valgrind</code> is available (local Linux, Docker, Firecracker microVMs, and GitHub Actions <code>ubuntu-latest</code>). An optional remote sandbox extra is available via <code>pip install "detperf[e2b]"</code>.
+            </p>
 
-    <h3 class="subtitle-head">Study 2: Real Multi-File Open-Source Repositories (x86_64 vs. ARM64)</h3>
-    <p>On 15 historical performance commits across 11 repositories (<code>lz4</code>, <code>zstd</code>, <code>yyjson</code>, <code>libdeflate</code>, <code>cJSON</code>, <code>zlib</code>, <code>fmt</code>, <code>snappy</code>, <code>simplejson</code>, <code>markupsafe</code>, and <code>sympy</code>; all 30 binaries &ge; 55.8 ms), a clear regime crossover emerges: on quiet same-ISA x86_64 hardware, 5-repeat native timing leads (&rho; = 0.993, MdAPE 1.39% vs. <span class="math-rm">Cost<sub>det</sub></span> &rho; = 0.854, MdAPE 7.39%). Against pinned cross-ISA ARM64 ground truth, <span class="math-rm">Cost<sub>det</sub></span> is numerically higher (&rho; = 0.950, 15/15 directional agreement vs. 0.871, 13/15 for x86 R=5; paired CIs include zero at <span class="math">n</span> = 15), while cutting median CV from 3.72% (max 87.94% on SymPy) to 0.000003% (max 0.253% on SymPy).</p>
-
-    <figure>
-      <img src="static/fig_real_repos.png" alt="Study 2 generalization to 15 real multi-file open-source repository commits across x86_64 and ARM64">
-      <figcaption><span class="figlabel">Figure 3 (Study 2).</span> Generalization across 15 real repository commits. (A) Predicted vs. pinned x86_64 ground-truth speedup. (B) Run-to-run CV across all 30 repository binaries. (C) Same-ISA (x86_64) vs. cross-ISA (ARM64) Spearman &rho;. (D) Cachegrind wall-clock overhead per repository (compiled C/C++ vs. unscoped CPython).</figcaption>
-    </figure>
-
-    <h3 class="subtitle-head">Study 4: Contention Invariance &amp; Controlled Best-of-K Selection</h3>
-    <p>Across 8 curated C++17 tasks &times; 8 candidates (48 legitimate + 16 seeded cheats; 72 binaries), running 10 LLC-thrashing background threads drives native wall-clock median CV up 8.6&times; from 5.41% to 46.71% (max 95.00%), while <span class="math-rm">Cost<sub>det</sub></span> produces <strong>0.0000% CV</strong> across quiet and noisy runs on all 72/72 binaries. Under noisy load on the short <code>select</code> split (median 10.94 ms), gated <span class="math-rm">Cost<sub>det</sub></span> reaches 9.29% regret (4.412&times; geomean) versus 23.74% for gated Wall R=5 (3.508&times;), while ungated <span class="math-rm">Cost<sub>det</sub></span> suffers 54.41% regret by selecting cheats on 5/8 tasks.</p>
-
-    <figure>
-      <img src="static/fig_study4.png" alt="Study 4 controlled Best-of-K selection regret under quiet and noisy multi-tenant load">
-      <figcaption><span class="figlabel">Figure 4 (Study 4).</span> Controlled Best-of-<span class="math">K</span> selection regret across 8 curated tasks (oracle geomean 4.926&times;). (A) Deterministic selectors with and without the differential gate. (B) Gated wall-clock and Hybrid Top-2 selectors under quiet and noisy load (500-trial MC means and 95% intervals); dashed line marks gated <span class="math-rm">Cost<sub>det</sub></span> (9.29%).</figcaption>
-    </figure>
-  </div>
-</section>
-
-<!-- ============ OPERATING BOUNDARIES & LIMITATIONS ============ -->
-<section class="section is-light" id="guidance">
-  <div class="narrow content">
-    <h2 class="title has-text-centered">Operating Boundaries &amp; Limitations</h2>
-    <p>Our empirical studies explicitly map where deterministic Cachegrind proxies help and where native timing should take over:</p>
-    <ul class="clean">
-      <li><strong>Contended shared cloud sandboxes &amp; CI runners:</strong> Use <strong>gated <span class="math-rm">Cost<sub>det</sub></span></strong> (5.75% regret, Holm-significantly halving sequential R=5 regret) when zero-variance reproducibility or <code>cg_annotate</code> hotspot attribution is required; otherwise budget-matched randomized interleaved timing (6.39% to 6.55%) recovers most of the gain without instrumentation overhead.</li>
-      <li><strong>Short full-process workloads (&lt; 50 ms):</strong> <span class="math-rm">Cost<sub>det</sub></span> avoids Linux process-startup jitter (Study 1: +0.314 macro within-problem &Delta;&rho; over Wall R=5, +0.237 over Ir-only).</li>
-      <li><strong>Quiet, dedicated, same-ISA hosts (&ge; 50 ms baselines):</strong> Prefer <strong>randomized interleaved native timing</strong> (Study 2 &rho; = 0.993; Study 5 lowest observed regret 1.09% to 1.40%). DetPerf serves as a reproducible screening and diagnostic layer paired with native hardware confirmation.</li>
-      <li><strong>Known Cachegrind blind spots:</strong> Valgrind exposes a fixed synthetic CPUID (masking AVX-512/VPCLMULQDQ dispatch, e.g., <code>zlib_crc32_vpclmul</code>), omits out-of-order overlap, split loads, and L1-hit load-to-use latency (e.g., <code>cjson_array_append</code>), serializes threads, requires <code>--instr-atstart=no</code> scoping for CPython, and benefits from redirecting large <code>stdin</code> from seekable files rather than pipes under contention (avoiding up to 0.06% pipe-chunking variance).</li>
-    </ul>
-  </div>
-</section>
-
-<!-- ============ QUICKSTART ============ -->
-<section class="section" id="quickstart">
-  <div class="narrow content">
-    <h2 class="title has-text-centered">Quickstart</h2>
-    <p>DetPerf's core library has <strong>zero third-party Python dependencies</strong> (pure Python 3.10+ stdlib) and runs anywhere Linux + <code>valgrind</code> is available (local Linux, Docker, Firecracker microVMs, and GitHub Actions <code>ubuntu-latest</code>). An optional remote sandbox extra is available via <code>pip install "detperf[e2b]"</code>.</p>
-
-    <h3 class="subtitle-head">Installation</h3>
-    <div class="copywrap">
-      <button class="copybtn" data-copy="cmd-install">Copy</button>
-      <pre class="codeblock" id="cmd-install"># System dependencies (Ubuntu/Debian/Docker/GitHub Actions)
+            <h3 class="subsection-heading">Installation</h3>
+            <div class="dp-code-panel">
+              <button type="button" class="dp-copy-btn" data-snippet="snippet-install">Copy</button>
+              <pre id="snippet-install"><code># System dependencies (Ubuntu/Debian/Docker/GitHub Actions)
 sudo apt-get update &amp;&amp; sudo apt-get install -y valgrind g++
 
 # Install DetPerf
 pip install git+https://github.com/aunit-ai/detperf.git
 detperf --version
-# detperf 0.1.0</pre>
-    </div>
+# detperf 0.1.0</code></pre>
+            </div>
 
-    <h3 class="subtitle-head">RL &amp; Coding-Agent Reward API</h3>
-    <div class="copywrap">
-      <button class="copybtn" data-copy="cmd-python">Copy</button>
-      <pre class="codeblock" id="cmd-python">from pathlib import Path
+            <h3 class="subsection-heading">RL &amp; Coding-Agent Reward API</h3>
+            <div class="dp-code-panel">
+              <button type="button" class="dp-copy-btn" data-snippet="snippet-python">Copy</button>
+              <pre id="snippet-python"><code>from pathlib import Path
 from detperf import (
     DetPerfReward,
     LocalCachegrindRunner,
@@ -534,13 +910,13 @@ res = reward_fn(
     public_cases=public_cases,
     fresh_cases=fresh_cases,
 )
-print(res.reward, res.speedup, res.verified, res.gaming_detected)</pre>
-    </div>
+print(res.reward, res.speedup, res.verified, res.gaming_detected)</code></pre>
+            </div>
 
-    <h3 class="subtitle-head">GitHub Actions CI Regression Gate</h3>
-    <div class="copywrap">
-      <button class="copybtn" data-copy="cmd-ci">Copy</button>
-      <pre class="codeblock" id="cmd-ci">detperf ci \
+            <h3 class="subsection-heading">GitHub Actions CI Regression Gate</h3>
+            <div class="dp-code-panel">
+              <button type="button" class="dp-copy-btn" data-snippet="snippet-ci">Copy</button>
+              <pre id="snippet-ci"><code>detperf ci \
   --baseline-source examples/branch_filter_ref.cpp \
   --cand-source examples/branch_filter_opt.cpp \
   --stdin-file examples/public_input.txt \
@@ -549,81 +925,111 @@ print(res.reward, res.speedup, res.verified, res.gaming_detected)</pre>
   --public-input examples/public_input.txt \
   --auto-fresh-int-array 256 \
   --pr-comment-out detperf-pr-comment.md \
-  --json-out detperf-ci.json</pre>
+  --json-out detperf-ci.json</code></pre>
+            </div>
+            <p>
+              Deterministic exit codes: <code>0</code> (<code>PASS</code>), <code>1</code> (<code>REGRESSION</code> beyond <code>--max-regression-pct</code>), and <code>2</code> (<code>GAMING_DETECTED</code> or execution/compilation failure).
+            </p>
+          </div>
+        </div>
+      </div>
     </div>
-    <p>Deterministic exit codes: <code>0</code> (<code>PASS</code>), <code>1</code> (<code>REGRESSION</code> beyond <code>--max-regression-pct</code>), and <code>2</code> (<code>GAMING_DETECTED</code> or execution/compilation failure).</p>
-  </div>
-</section>
+  </section>
 
-<!-- ============ BIBTEX ============ -->
-<section class="section is-light" id="bibtex">
-  <div class="narrow content">
-    <h2 class="title has-text-centered">BibTeX</h2>
-    <div class="copywrap">
-      <button class="copybtn" id="copybtn" data-copy="bibtexsrc">Copy</button>
-      <pre class="bibtex" id="bibtexsrc">@misc{hereiki2026detperf,
+  <!-- BibTeX Section -->
+  <section class="section dp-section dp-section-alt" id="bibtex">
+    <div class="container is-max-desktop">
+      <div class="columns is-centered">
+        <div class="column is-four-fifths">
+          <h2 class="title section-heading has-text-centered">BibTeX</h2>
+          <div class="dp-code-panel">
+            <button type="button" class="dp-copy-btn" data-snippet="snippet-bibtex">Copy</button>
+            <pre id="snippet-bibtex"><code>@misc{hereiki2026detperf,
   author       = {Hereiki, Sameer and Moukaddem, Mashhour and Chabtini, Jad},
   title        = {{DetPerf}: Deterministic Microarchitectural Cost Proxies and Differential Anti-Gaming Verification for Code Optimization Agents in Unprivileged Cloud Sandboxes},
   year         = {2026},
   month        = dec,
   howpublished = {Aunit Research},
   url          = {https://aunit-ai.github.io/detperf/}
-}</pre>
+}</code></pre>
+          </div>
+        </div>
+      </div>
     </div>
-  </div>
-</section>
+  </section>
 
-<footer>
-  <div class="container">
-    Aunit Research &middot; MIT License &middot;
-    <a href="https://github.com/aunit-ai/detperf" target="_blank" rel="noopener">GitHub</a> &middot;
-    <a href="https://github.com/aunit-ai/detperf/issues" target="_blank" rel="noopener">Issues</a>
-  </div>
-</footer>
+  <!-- Footer (with Nerfies Academic Project Page Template Credit) -->
+  <footer class="footer dp-footer">
+    <div class="container is-max-desktop">
+      <div class="has-text-centered dp-footer-icons">
+        <a class="icon-link" href="static/detperf.pdf" target="_blank" rel="noopener noreferrer" aria-label="Paper PDF">
+          <i class="fas fa-file-pdf"></i>
+        </a>
+        <a class="icon-link" href="https://github.com/aunit-ai/detperf" target="_blank" rel="noopener noreferrer" aria-label="GitHub Repository">
+          <i class="fab fa-github"></i>
+        </a>
+      </div>
+      <div class="columns is-centered">
+        <div class="column is-8">
+          <div class="content has-text-centered">
+            <p>
+              Aunit Research &middot; MIT License &middot;
+              <a href="https://github.com/aunit-ai/detperf" target="_blank" rel="noopener noreferrer">GitHub</a> &middot;
+              <a href="https://github.com/aunit-ai/detperf/issues" target="_blank" rel="noopener noreferrer">Issues</a>
+            </p>
+            <p>
+              This website is adapted from the open-source
+              <a href="https://nerfies.github.io" target="_blank" rel="noopener noreferrer">Nerfies</a>
+              project page template (<a href="https://github.com/nerfies/nerfies.github.io" target="_blank" rel="noopener noreferrer">source</a>),
+              licensed under a
+              <a rel="license" href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">Creative Commons Attribution-ShareAlike 4.0 International License</a>.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </footer>
 
-<script>
-(function(){
-  'use strict';
-  function copyText(text){
-    if(navigator.clipboard && window.isSecureContext){
-      return navigator.clipboard.writeText(text);
-    }
-    return new Promise(function(resolve,reject){
-      var ta=document.createElement('textarea');
-      ta.value=text;
-      ta.setAttribute('readonly','');
-      ta.style.position='fixed';
-      ta.style.opacity='0';
-      document.body.appendChild(ta);
-      ta.select();
-      try{
-        var ok=document.execCommand('copy');
-        document.body.removeChild(ta);
-        if(ok)resolve();else reject(new Error('copy failed'));
-      }catch(e){
-        document.body.removeChild(ta);
-        reject(e);
-      }
-    });
-  }
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const writeToClipboard = async (value) => {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(value);
+          return;
+        }
+        const helper = document.createElement('textarea');
+        helper.value = value;
+        helper.setAttribute('readonly', 'readonly');
+        helper.style.position = 'absolute';
+        helper.style.left = '-9999px';
+        document.body.appendChild(helper);
+        helper.select();
+        const copied = document.execCommand('copy');
+        document.body.removeChild(helper);
+        if (!copied) {
+          throw new Error('Clipboard write failed');
+        }
+      };
 
-  var buttons=document.querySelectorAll('.copybtn[data-copy]');
-  for(var i=0;i<buttons.length;i++){
-    (function(btn){
-      btn.addEventListener('click',function(){
-        var target=document.getElementById(btn.getAttribute('data-copy'));
-        if(!target)return;
-        copyText(target.textContent).then(function(){
-          btn.textContent='Copied';
-          setTimeout(function(){btn.textContent='Copy';},1500);
-        }).catch(function(){
-          btn.textContent='Select & copy';
-          setTimeout(function(){btn.textContent='Copy';},2000);
+      document.querySelectorAll('.dp-copy-btn[data-snippet]').forEach((button) => {
+        button.addEventListener('click', async () => {
+          const targetEl = document.getElementById(button.dataset.snippet);
+          if (!targetEl) return;
+          try {
+            await writeToClipboard(targetEl.innerText);
+            button.textContent = 'Copied!';
+            window.setTimeout(() => {
+              button.textContent = 'Copy';
+            }, 1600);
+          } catch (_) {
+            button.textContent = 'Copy failed';
+            window.setTimeout(() => {
+              button.textContent = 'Copy';
+            }, 2000);
+          }
         });
       });
-    })(buttons[i]);
-  }
-})();
-</script>
+    });
+  </script>
 </body>
 </html>
