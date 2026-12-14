@@ -378,7 +378,7 @@ DEFAULT_CACHE_GEOMETRY_ARGS: tuple[str, ...] = (
 
 
 def _resolve_cache_geometry_args(extra_args: Sequence[str]) -> List[str]:
-    """Pin virtual L1/LL cache geometry so Cost_det is identical across host CPUs."""
+    """Pin virtual L1/LL cache geometry to eliminate host CPU cache-size differences."""
     args: List[str] = []
     for flag in DEFAULT_CACHE_GEOMETRY_ARGS:
         prefix = flag.split("=", 1)[0] + "="

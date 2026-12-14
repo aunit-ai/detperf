@@ -9,11 +9,23 @@ from pathlib import Path
 
 import pytest
 
+from detperf import __version__ as DETPERF_VERSION
 from detperf.cli import main as cli_main
 from detperf.e2b_backend import load_e2b_api_key, redact_secret
 from detperf.report import render_markdown
 
 EXAMPLES_DIR = Path(__file__).resolve().parents[1] / "examples"
+
+
+def test_package_and_cli_version(capsys: pytest.CaptureFixture[str]) -> None:
+    assert DETPERF_VERSION == "0.1.0"
+    pyproject = Path(__file__).resolve().parents[1] / "pyproject.toml"
+    assert 'version = "0.1.0"' in pyproject.read_text(encoding="utf-8")
+
+    with pytest.raises(SystemExit) as exc_info:
+        cli_main(["--version"])
+    assert exc_info.value.code == 0
+    assert capsys.readouterr().out.strip() == "detperf 0.1.0"
 
 
 def test_e2b_api_key_loader_and_redaction(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

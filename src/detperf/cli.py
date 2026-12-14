@@ -186,7 +186,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_prof.add_argument("--compile-flags", default=None, help="Compiler flags override (e.g. '-O2 -g -std=c++17').")
     p_prof.add_argument("--stdin-file", type=Path, action="append", default=[], help="Input file piped to stdin (repeatable).")
     p_prof.add_argument("--stdin", action="append", default=[], help="Inline stdin text (repeatable).")
-    p_prof.add_argument("--repeats", type=int, default=2, help="Number of Cachegrind repeats to verify CV=0%% (default: 2).")
+    p_prof.add_argument("--repeats", type=int, default=2, help="Number of Cachegrind repeats to measure determinism (default: 2).")
     p_prof.add_argument("--weights", default=None, help="Custom Cost_det weights: Ir,D1,LL,Branch (default: 1,10,100,15).")
     p_prof.add_argument("--hotspots", action="store_true", help="Extract top hotspots via cg_annotate.")
     p_prof.add_argument("--top-hotspots", type=int, default=10, help="Number of hotspots to include (default: 10).")
