@@ -58,6 +58,10 @@ In the accompanying empirical study [@hereiki2026detperf], `DetPerf` is evaluate
 
 All raw experiment logs, the reconciliation script (`paper/reconcile_numbers.py`, verifying `2,027/2,027` exact numeric matches), and the full preprint PDF are bundled in the repository.
 
+# Author contributions
+
+Sameer Hereiki conceived the methodology, designed and implemented the `DetPerf` software package, ran all experimental studies and statistical analyses, and wrote the manuscript. Mashhour Moukaddem provided production CI deployment feedback and reviewed the manuscript. Jad Chabtini assisted with reproducibility review and manuscript review.
+
 # Acknowledgements
 
 We thank the Valgrind developers for maintaining Cachegrind and the open-source communities behind the benchmarked repositories (`lz4`, `zstd`, `yyjson`, `libdeflate`, `cJSON`, `zlib`, `fmt`, `snappy`, `simplejson`, `markupsafe`, and `sympy`). Correspondence regarding `DetPerf` may be directed to Sameer Hereiki at `research@qvo.app`.
