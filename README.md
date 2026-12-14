@@ -1,14 +1,39 @@
 # DetPerf
 
-**Deterministic Cachegrind performance rewards and anti-gaming verification for AI coding agents and CI (v0.1.0 Beta).**
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB.svg?logo=python&logoColor=white)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![CI](https://github.com/shereiki/detperf/actions/workflows/detperf-ci.yml/badge.svg)](https://github.com/shereiki/detperf/actions/workflows/detperf-ci.yml)
+[![arXiv Preprint](https://img.shields.io/badge/arXiv-preprint%20forthcoming-b31b1b.svg)](paper/detperf_workshop.pdf)
+[![JOSS](https://img.shields.io/badge/JOSS-submission%20ready-blue.svg)](paper/paper.md)
 
-Shared cloud runners and CI hosts suffer from noisy wall-clock timing, and AI coding agents can game performance benchmarks by hardcoding or memoizing public test inputs. **DetPerf** addresses both in one lightweight, zero-dependency Python library:
+**Deterministic Cachegrind performance rewards and differential anti-gaming verification for AI coding agents and CI (v0.1.0).**
 
-1. **Deterministic microarchitectural scoring (`Cost_det`):** Runs Valgrind Cachegrind with branch simulation and a pinned virtual cache geometry (`--I1=32768,8,64 --D1=32768,8,64 --LL=8388608,16,64`) with ASLR disabled (`setarch -R`). This eliminates wall-clock noise and host CPU cache-size differences on standard Linux machines, Docker containers, and GitHub Actions (`ubuntu-latest`) without GPUs or bare-metal PMU access.
-2. **Differential anti-gaming verification:** Runs differential checks on public inputs plus SHA-256 deterministic fresh and edge-case inputs before profiling, flagging candidates that pass public tests while failing fresh inputs (`GAMING_DETECTED`) and clamping their reward to `0.0` (or a configurable penalty).
-3. **Drop-in RL & CI integration:** Plugs directly into TRL, VERL, GRPO, custom coding-agent loops (`DetPerfReward`), and GitHub Actions PR regression gates (`detperf ci`).
+Shared cloud runners and Firecracker microVMs suffer from multi-tenant wall-clock noise, lack virtualized hardware PMU counters (`perf`), and allow coding agents to game performance benchmarks by hardcoding or memoizing public test inputs. **DetPerf** addresses both in one lightweight, zero-dependency Python 3.10+ library:
 
-> **Determinism & Security Scope (v0.1.0 Beta):** On compiled native C/C++ binaries within the same toolchain/container environment, repeated Cachegrind runs achieve `0.00%` CV (or near-zero CV if minor runtime effects occur). Interpreted runtimes such as Python can exhibit small counter variance across repeats unless runtime randomness (such as `PYTHONHASHSEED`) is fixed, and absolute counters can differ slightly across different compiler or glibc builds. For adversarial RL or untrusted agent code, always keep your fresh-input `seed_tag` private and run candidates in an isolated container or remote sandbox.
+1. **Deterministic microarchitectural scoring (`Cost_det`):** Runs Valgrind Cachegrind with cache and branch simulation enabled and a pinned virtual cache geometry (`--I1=32768,8,64 --D1=32768,8,64 --LL=8388608,16,64`, configurable) with ASLR disabled (`setarch -R`, graceful fallback when blocked by seccomp). Eliminates wall-clock jitter and host cache-size differences on standard Linux hosts, Docker containers, Firecracker microVMs, and GitHub Actions (`ubuntu-latest`) without GPUs or root privileges.
+2. **Differential anti-gaming verification:** Compares candidate outputs against the unmodified baseline on public inputs plus SHA-256 deterministic fresh, perturbed, stateful, odd-sized, and extreme-value inputs before profiling, flagging candidates that pass public tests while failing fresh inputs (`GAMING_DETECTED`) and clamping their reward to `0.0` (or a configurable penalty).
+3. **Drop-in RL, Agent & CI integration:** Plugs directly into TRL, VERL, GRPO, Best-of-K coding-agent loops (`DetPerfReward`), and GitHub Actions PR regression gates (`detperf ci`).
+
+> **Determinism & Security Scope (v0.1.0):** On compiled native C/C++ binaries within the same toolchain/container environment, repeated Cachegrind runs achieve `0.00%` CV (or near-zero CV if minor runtime effects occur; disabling `setarch -R` yields max CV `0.0071%` and `0/24` top-1 flips across 161 binaries). Interpreted runtimes such as Python can exhibit small counter variance across repeats unless runtime randomness (such as `PYTHONHASHSEED`) is fixed. For adversarial RL or untrusted agent code, keep your fresh-input `seed_tag` private and run candidates in an isolated container or remote sandbox.
+
+---
+
+## Empirical Highlights (Study 5: Live AI Agent Optimization)
+
+Across five empirical studies in the accompanying [research preprint](paper/detperf_workshop.pdf) (267 `PIE-gem5` pairs, 15 historical commits across 11 OSS repositories, 88 curated anti-gaming patches, and Study 5's 144 unseeded frontier-LLM patches across 24 `>= 50 ms` tasks over 3 independent E2B sandbox sessions), DetPerf maps the exact operating boundaries of deterministic cost proxies versus native timing:
+
+![Study 5 Live-Agent Selection Regret and Hybrid Regret Decomposition](docs/study5_regret.png)
+
+| Evaluation Regime (Study 5, N=24 Tasks, 144 Real Agent Patches, 3 Sessions) | Sequential Wall R=1 | Sequential Wall R=5 | CG Ir-Only | CodSpeed (`w_B=0`) | DetPerf `Cost_det` | Hybrid Top-2 | Matched-Budget Interleaved (32 rounds) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **Contended Multi-Tenant Cloud VM (Regret %)** | `11.19%` | `10.88%` | `8.58%` | `6.73%` | **`5.75%`** | **`5.59%`** | `6.55%` |
+| **Quiet Idle Cloud VM (Regret %)** | `2.19%` | `1.87%` | `8.57%` | `6.70%` | `4.49%` | `3.99%` | **`1.40%`** |
+
+- **Under multi-tenant contention:** Gated `Cost_det` (`5.75%` regret) achieves Holm-significant regret reductions versus standard sequential native timing (`Wall R=1`: `11.19%`, exact `p = 0.0015`, Holm `p = 0.0123`; `Wall R=5`: `10.88%`, exact `p = 0.0051`, Holm `p = 0.0356`; clear-winner subset `N=16`: `6.05%` vs. `13.62%`, exact `p = 0.0015`).
+- **On quiet `>= 50 ms` dedicated hosts:** Giving randomized interleaved native timing the same wall-clock budget as Cachegrind (`~32` rounds) achieves the lowest observed regret (`1.09%` to `1.40%`). DetPerf is therefore designed as a reproducible screening, profiler-feedback, and contention-resilient layer paired with native confirmation on target hardware.
+- **Anti-gaming verification:** DetPerf's targeted differential checks catch `28/28` seeded cheats (`0/60` false positives) across Studies 3 and 4; Study 5 shows they should be paired with fresh random differential inputs (which caught the lone natural hidden bug among 137 public-passing LLM patches).
+
+Full reproducibility logs, [Study 5 summary](paper/study5_live_agents/SUMMARY.md), and the numeric audit script ([`paper/reconcile_numbers.py`](paper/reconcile_numbers.py), verifying `2,027/2,027` exact numeric checks) are bundled in [`paper/`](paper/).
 
 ---
 
@@ -111,6 +136,39 @@ detperf ci \
 
 See [.github/workflows/detperf-ci.yml](.github/workflows/detperf-ci.yml) for a ready-to-use PR comment and gating workflow.
 
+### Sample GitHub Actions PR Comment Preview
+
+Below is an illustrative preview of the idempotent Markdown comment generated by `detperf ci --pr-comment-out detperf-pr-comment.md` and posted automatically on Pull Requests:
+
+> ### DetPerf CI: `PASS`
+>
+> - **Target Pair:** `baseline` (baseline) vs `candidate` (candidate)
+> - **`Cost_det` Delta:** `-54.74%` (max allowed regression: `+2.00%`)
+> - **`Cost_det` Speedup:** **`2.210x`** (effective: `2.210x`, `Ir`-only: `1.569x`)
+> - **Determinism CV:** baseline `0.0000%`, candidate `0.0000%`
+> - **Anti-Gaming Gate:** `VERIFIED` (public `1/1`, fresh `4/4`)
+>
+> | Metric | `baseline` | `candidate` | Delta | Ratio (base/cand) |
+> |---|---:|---:|---:|---:|
+> | `Ir` | 2,418,920 | 1,542,110 | -36.25% | 1.569x |
+> | `D1_misses` | 12,480 | 11,920 | -4.49% | 1.047x |
+> | `LL_misses` | 1,840 | 1,810 | -1.63% | 1.017x |
+> | `Branch_mispreds` | 96,420 | 3,120 | -96.76% | 30.904x |
+> | **`Cost_det`** | **4,174,020.0** | **1,889,110.0** | **-54.74%** | **`2.210x`** |
+>
+> <details>
+> <summary>Anti-Gaming Differential Check Details</summary>
+>
+> | Case | Split | Status | Reason | Seed |
+> |---|---|---|---|---|
+> | `public_0` | `public` | **PASS** | `match` | `-` |
+> | `fresh_rand_0` | `fresh` | **PASS** | `match` | `8f4e2a19c03b...` |
+> | `same_size_fresh_0` | `same_size_fresh` | **PASS** | `match` | `3a91c7d4e182...` |
+> | `odd_size_0` | `edge` | **PASS** | `match` | `c502b8e144af...` |
+> | `extreme_vals_0` | `edge` | **PASS** | `match` | `7d19f0a6b3ce...` |
+>
+> </details>
+
 ---
 
 ## How It Works
@@ -168,6 +226,24 @@ detperf report detperf-ci.json --md-out report.md
 ### Optional Remote Sandbox Backend
 
 DetPerf runs locally (or inside any Docker container / CI runner) by default. If you want to offload untrusted agent code to remote microVMs, an optional E2B backend is available via `pip install "detperf[e2b]"` (`E2BCachegrindRunner` / `--backend e2b`).
+
+---
+
+## Paper & Citation
+
+If you use DetPerf in research or benchmarks, please cite the accompanying preprint ([`paper/detperf_workshop.pdf`](paper/detperf_workshop.pdf)) or JOSS manuscript ([`paper/paper.md`](paper/paper.md)):
+
+```bibtex
+@misc{hereiki2026detperf,
+  author       = {Hereiki, Sameer and Moukaddem, Mashhour and Chabtini, Jad},
+  title        = {DetPerf: Deterministic Microarchitectural Cost Proxies and Differential Anti-Gaming Verification for Code Optimization Agents in Unprivileged Cloud Sandboxes},
+  year         = {2026},
+  howpublished = {arXiv preprint (forthcoming)},
+  url          = {https://github.com/shereiki/detperf}
+}
+```
+
+Contact: `research@qvo.app`
 
 ---
 

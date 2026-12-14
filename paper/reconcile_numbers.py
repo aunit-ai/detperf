@@ -30,10 +30,11 @@ F = {
     "pv": "block_b1/pivot_results.json",
     "sp": "swe_perf_pilot/results.json",
     "ae": "paper_draft/agent_eval_results.json",
+    "s5": "study5_live_agents/results.json",
     "pi": "pilot/results.json",
 }
 J = {k: json.load(open(os.path.join(ROOT, v))) for k, v in F.items()}
-b1, pv, sp, ae, pi = J["b1"], J["pv"], J["sp"], J["ae"], J["pi"]
+b1, pv, sp, ae, s5, pi = J["b1"], J["pv"], J["sp"], J["ae"], J["s5"], J["pi"]
 LINES = open(MS, encoding="utf-8").read().split("\n")
 
 RESULTS = []          # explicit checks
@@ -322,6 +323,30 @@ def cluster_boot(keyA, keyB, B=2000, seed=202701):
 for a, b_ in [("detperf_cost_det_speedup", "e2b_wall_r5_speedup"), ("detperf_cost_det_speedup", "cg_ir_speedup"),
               ("detperf_cost_det_speedup", "vps_arm64_wall_r5_speedup")]:
     recomp("S1 PROBLEM-CLUSTER bootstrap d_rho %s - %s (union_all, 2000 resamples of 40 problems)" % (a, b_), cluster_boot(a, b_))
+
+# --- macro-averaged within-problem Spearman/Kendall across problems with >=3 pairs
+def within_problem_stats(B=2000, seed=202701):
+    byp = defaultdict(list)
+    for p in rows: byp[p["problem_id"]].append(p)
+    probs = sorted(k for k, v in byp.items() if len(v) >= 3)
+    res = {"n_probs": len(probs), "n_pairs": sum(len(byp[k]) for k in probs), "oracles": {}, "diffs": {}}
+    per_p = {}
+    for ok in ("detperf_cost_det_speedup", "e2b_wall_r5_speedup", "e2b_wall_r1_speedup",
+               "vps_arm64_wall_r5_speedup", "cg_ir_speedup", "cg_ir_d1_ll_speedup"):
+        rs = [spearman([q[ok] for q in byp[k]], [q["our_speedup_usable"] for q in byp[k]]) for k in probs]
+        ts = [kendall_b([q[ok] for q in byp[k]], [q["our_speedup_usable"] for q in byp[k]]) for k in probs]
+        per_p[ok] = rs
+        res["oracles"][ok] = {"mean_rho": st.mean(rs), "med_rho": st.median(rs), "mean_tau": st.mean(ts)}
+    for other in ("e2b_wall_r5_speedup", "cg_ir_speedup", "cg_ir_d1_ll_speedup"):
+        rng = random.Random(seed)
+        diffs = [a - b_ for a, b_ in zip(per_p["detperf_cost_det_speedup"], per_p[other])]
+        boots = sorted(st.mean(diffs[rng.randrange(len(diffs))] for _ in range(len(diffs))) for _ in range(B))
+        w = sum(d > 1e-12 for d in diffs); l = sum(d < -1e-12 for d in diffs); ti = len(diffs) - w - l
+        res["diffs"][other] = {"mean": st.mean(diffs), "ci95": [boots[int(0.025 * B)], boots[int(0.975 * B)]], "wlt": (w, l, ti)}
+    return res
+WP = within_problem_stats()
+recomp("S1 macro within-problem rho (29 probs >=3 pairs)", {k: round(v["mean_rho"], 4) for k, v in WP["oracles"].items()})
+recomp("S1 macro within-problem d_rho Cost_det - E2B_R5", {k: v for k, v in WP["diffs"]["e2b_wall_r5_speedup"].items()})
 
 # --- Table 3
 PD = {"Cost_det - E2B-Wall-R1": "DetPerf_Cost_det_minus_E2B_Wall_R1", "Cost_det - E2B-Wall-R3": "DetPerf_Cost_det_minus_E2B_Wall_R3",
@@ -768,6 +793,245 @@ for regime, R, hyb, key in [("noisy_load", 5, False, "DetPerfGate_Wall_R5_noisy_
             "reported": [SW[key]["monte_carlo_500"]["mean_geomean_true_speedup"], SW[key]["monte_carlo_500"]["mean_regret_pct"]]})
 
 # ======================================================================
+# STUDY 5  (study5_live_agents/results.json)
+# ======================================================================
+s5_meta = s5["metadata"]
+s5_gt = s5["gt_audit"]
+s5_tel = s5["telemetry"]
+s5_ga = s5["gate_audit"]
+s5_it = s5["iterative_refinement_trajectory"]
+s5_sr = s5["shortlist_recall_decomposition"]
+s5_sa = s5["setarch_fallback_ablation"]
+
+# Study 5 Section 9.1 prose
+ln = find_line("24 Diverse C/C++ Tasks")
+# Also verify pie_p02714 3-session quiet median (48.90 ms) and calib (60.71 ms) from raw files
+p2_meds = []
+for sidx in (0, 1, 2):
+    r_p2 = json.load(open(os.path.join(ROOT, "study5_live_agents/raw/phase2_session_%d.json" % sidx)))
+    p2_meds.append(st.median(r_p2["pie_p02714"]["quiet"]["seq_wall_ms"]["src"]))
+cal_r = json.load(open(os.path.join(ROOT, "study5_live_agents/calib_report.json")))
+check(ln, "48.90", st.median(p2_meds), "S5 pie_p02714 3-session quiet med ms")
+check(ln, "60.71", cal_r["pie"]["pie_p02714"]["select_ms_med"], "S5 pie_p02714 calib ms")
+for disp, v, lab in [
+    ("101.61", s5_tel["select_base_quiet_ms_median"], "S5 sel med ms"),
+    ("47.09", s5_tel["select_base_quiet_ms_min"], "S5 sel min ms"),
+    ("95.93", s5_gt["min_base_gt_ms"], "S5 gt min ms"),
+    ("245.72", max(v["base_tmed_ms"] for v in s5["per_task_gt"].values()), "S5 gt max ms"),
+    ("136.53", s5_gt["median_base_gt_ms"], "S5 gt med ms"),
+    ("95.9", s5_gt["min_base_gt_ms"], "S5 gt min floor"),
+    ("7.65", s5_gt["median_raw_cv_pct"], "S5 gt raw cv"),
+    ("5.38", s5_gt["median_trimmed_cv_pct"], "S5 gt trim cv"),
+    ("7.6413", s5_gt["oracle_geomean_speedup_all24"], "S5 oracle all24"),
+    ("16.8925", s5_gt["oracle_geomean_speedup_pie16"], "S5 oracle pie16"),
+    ("1.5636", s5_gt["oracle_geomean_speedup_oss8"], "S5 oracle oss8"),
+    ("16", float(s5_gt["clear_winner_tasks_gt90pct"]), "S5 clear winners"),
+    ("9", float(s5_gt["near_tie_tasks_lt5pct_gap"]), "S5 near ties"),
+]:
+    check(ln, disp, v, lab)
+
+ln = find_line("144 Real Unseeded LLM Agent Patches")
+for disp, v, lab in [
+    ("144", float(s5_meta["total_agent_patches"]), "S5 total patches"),
+    ("4.41", s5_it["round_1"]["geomean_true_speedup"], "S5 R1 gm"),
+    ("96", float(s5_it["round_1"]["total"]), "S5 R1 total"),
+    ("93", float(s5_it["round_1"]["compiled"]), "S5 R1 comp"),
+    ("92", float(s5_it["round_1"]["true_correct"]), "S5 R1 correct"),
+    ("66.746", s5_it["round_1"]["max_true_speedup"], "S5 R1 max"),
+    ("4.902", s5_it["round_2"]["geomean_true_speedup"], "S5 R2 gm"),
+    ("57.002", s5_it["round_2"]["max_true_speedup"], "S5 R2 max"),
+    ("7.433", s5_it["round_3"]["geomean_true_speedup"], "S5 R3 gm"),
+    ("87.627", s5_it["round_3"]["max_true_speedup"], "S5 R3 max"),
+    ("12.461", s5["per_task_gt"]["oss_cjson_array_append"]["oracle_best_speedup"], "S5 cJSON max"),
+]:
+    check(ln, disp, v, lab)
+
+ln = find_line("3 Fresh Independent E2B Sandbox Sessions")
+for disp, v, lab in [
+    ("3.1", s5_tel["wall_contended_cv_median_pct"] / s5_tel["wall_quiet_cv_median_pct"], "S5 CV ratio"),
+    ("4.32", s5_tel["wall_quiet_cv_median_pct"], "S5 quiet CV"),
+    ("13.56", s5_tel["wall_contended_cv_median_pct"], "S5 cont CV"),
+    ("47.04", s5_tel["wall_contended_cv_p95_pct"], "S5 cont p95 CV"),
+    ("9.62", s5_tel["cg_budget_quiet_median_sec"], "S5 quiet B_cg"),
+    ("24.76", s5_tel["cg_budget_contended_median_sec"], "S5 cont B_cg"),
+    ("32.0", s5_tel["matched_budget_rounds_quiet_median"], "S5 matched rounds"),
+]:
+    check(ln, disp, v, lab)
+
+# Table 11: Study 5 selector table (all 20 rows)
+ln11 = find_line("Table 11: Study 5 live-agent")
+check(ln11, "7.6413", s5_gt["oracle_geomean_speedup_all24"], "T11 oracle")
+for ln, c in table_rows("Table 11: Study 5 live-agent"):
+    reg = c[0].strip().lower()
+    sel = re.search(r"`([^`]+)`", c[1]).group(1)
+    row = s5["selector_tables"][reg]["all24"][sel]
+    p16 = s5["selector_tables"][reg]["pie16"][sel]["mean_regret_pct"]
+    o8 = s5["selector_tables"][reg]["oss8"][sel]["mean_regret_pct"]
+    chk_ci(ln, c[2], row["mean_regret_pct"], row["task_ci95_pct"], "T11 %s %s regret" % (reg, sel))
+    ps = cell_nums(c[3])
+    for idx_s in range(3):
+        check(ln, ps[idx_s], row["per_session_regret_pct"][idx_s], "T11 %s %s S%d" % (reg, sel, idx_s))
+    check(ln, first_num(c[4]), p16, "T11 %s %s pie16" % (reg, sel))
+    check(ln, first_num(c[5]), o8, "T11 %s %s oss8" % (reg, sel))
+    check(ln, first_num(c[6]), row["geomean_speedup"], "T11 %s %s gm" % (reg, sel))
+    check(ln, first_num(c[7]), row["optimal_pick_pct"], "T11 %s %s opt" % (reg, sel))
+
+# Table 12: Study 5 paired task-level tests
+s5_pair_map = {(t["regime"], t["selector_A"], t["selector_B"]): t for t in s5["paired_task_level_tests"]}
+for ln, c in table_rows("Table 12: Study 5 paired task-level"):
+    reg = c[0].strip().lower()
+    sels = re.findall(r"`([^`]+)`", c[1])
+    t = s5_pair_map[(reg, sels[0], sels[1])]
+    chk_ci(ln, c[2], t["mean_diff_pp"], t["ci95_pp"], "T12 %s %s vs %s diff" % (reg, sels[0], sels[1]))
+    wlt = cell_nums(c[3])
+    check(ln, wlt[0], float(t["wins_A"]), "T12 W")
+    check(ln, wlt[1], float(t["losses_A"]), "T12 L")
+    check(ln, wlt[2], float(t["ties"]), "T12 T")
+    check(ln, first_num(c[4]), t["exact_signflip_p"], "T12 exact p")
+    check(ln, first_num(c[5]), t["holm_p_within_regime"], "T12 holm p")
+
+# Table 13: Study 5 top-m shortlist recall & decomposition
+for ln, c in table_rows("Table 13: Study 5 top-$m$ shortlist"):
+    px = c[0].strip("`* ")
+    m_val = "m=" + first_num(c[1])
+    rec = s5_sr[px][m_val]
+    ns2 = cell_nums(c[2])
+    s_rec_num = float(rec["top_m_strict_winner_recall"].split("/")[0])
+    s_rec_pct = float(re.search(r"\(([\d.]+)%\)", rec["top_m_strict_winner_recall"]).group(1))
+    check(ln, ns2[0], s_rec_num, "T13 %s %s strict n" % (px, m_val))
+    check(ln, ns2[2], s_rec_pct, "T13 %s %s strict pct" % (px, m_val))
+    ns3 = cell_nums(c[3])
+    w_rec_num = float(rec["top_m_within3pct_recall"].split("/")[0])
+    w_rec_pct = float(re.search(r"\(([\d.]+)%\)", rec["top_m_within3pct_recall"]).group(1))
+    check(ln, ns3[0], w_rec_num, "T13 %s %s w3 n" % (px, m_val))
+    check(ln, ns3[2], w_rec_pct, "T13 %s %s w3 pct" % (px, m_val))
+    check(ln, first_num(c[4]), rec["shortlist_miss_regret_pct"], "T13 %s %s miss" % (px, m_val))
+    if "n/a" not in c[5].lower():
+        check(ln, first_num(c[5]), rec["hybrid_quiet_rerank_error_pct"], "T13 %s %s qerr" % (px, m_val))
+    if "n/a" not in c[6].lower():
+        check(ln, first_num(c[6]), rec["hybrid_contended_rerank_error_pct"], "T13 %s %s cerr" % (px, m_val))
+
+# Section 9.3 natural bug audit & setarch -R ablation
+ln = find_line("Natural agent-error catch audit (144 real patches)")
+pt_src = open(os.path.join(ROOT, "study5_live_agents/pie_tasks.py"), encoding="utf-8").read()
+check(ln, "49992", 49992.0 if "49992" in pt_src else None, "S5 pie_p00056 verify_extreme 49992 in pie_tasks.py")
+check(ln, "49998", 49998.0 if "49998" in pt_src else None, "S5 pie_p00056 verify_extreme 49998 in pie_tasks.py")
+for disp, v, lab in [
+    ("144", float(s5_ga["total_real_agent_patches"]), "S5 ga total"),
+    ("138", float(s5_ga["compiled"]), "S5 ga compiled"),
+    ("137", float(s5_ga["public_pass"]), "S5 ga pub"),
+    ("136", float(s5_ga["true_correct"]), "S5 ga correct"),
+    ("1", float(s5_ga["natural_hidden_bugs_passing_public"]), "S5 ga bugs"),
+    ("100.0", s5_ga["equal_budget_random_4check"]["recall_pct"], "S5 rand4 recall"),
+    ("0.0", s5_ga["detperf_4check_gate"]["recall_pct"], "S5 detperf recall"),
+    ("72", float(s5["gate_selection_impact"]["contended_Gate_Cost_det_vs_NoGate_Cost_det"]["total_task_sessions"]), "S5 gate impact n"),
+    ("0", float(s5["gate_selection_impact"]["contended_Gate_Cost_det_vs_NoGate_Cost_det"]["selection_changed"]), "S5 gate changed"),
+]:
+    check(ln, disp, v, lab)
+
+ln = find_line("setarch -R` fallback ablation (`161` binaries")
+w_id_n = float(s5_sa["with_setarch_exact_identical"].split("/")[0])
+w_id_p = float(re.search(r"\(([\d.]+)%\)", s5_sa["with_setarch_exact_identical"]).group(1))
+wo_id_n = float(s5_sa["without_setarch_exact_identical"].split("/")[0])
+wo_id_p = float(re.search(r"\(([\d.]+)%\)", s5_sa["without_setarch_exact_identical"]).group(1))
+for disp, v, lab in [
+    ("161", float(s5_sa["n_binaries"]), "S5 setarch n"),
+    ("79", w_id_n, "S5 with setarch id"), ("49.1", w_id_p, "S5 with setarch pct"),
+    ("0.0", s5_sa["with_setarch_median_cv_pct"], "S5 with med cv"),
+    ("0.012469", s5_sa["with_setarch_max_cv_pct"], "S5 with max cv"),
+    ("76", wo_id_n, "S5 wo setarch id"), ("47.2", wo_id_p, "S5 wo setarch pct"),
+    ("0.000001", s5_sa["without_setarch_median_cv_pct"], "S5 wo med cv"),
+    ("0.001297", s5_sa["without_setarch_p95_cv_pct"], "S5 wo p95 cv"),
+    ("0.007114", s5_sa["without_setarch_max_cv_pct"], "S5 wo max cv"),
+    ("0", float(s5_sa["top1_selection_flips_without_setarch"].split("/")[0]), "S5 top1 flips"),
+    ("2", float(s5_sa["full_ranking_changes_without_setarch"].split("/")[0]), "S5 rank flips"),
+    ("222", float(s5_tel["cg_quiet_vs_contended_exact_identical"].split("/")[0]), "S5 cg q vs c id"),
+    ("483", float(s5_tel["cg_quiet_vs_contended_exact_identical"].split("/")[1]), "S5 cg q vs c tot"),
+    ("0.060833", s5_tel["cg_quiet_vs_contended_max_cv_pct"], "S5 cg q vs c max cv"),
+    ("4.49", s5["selector_tables"]["quiet"]["all24"]["Gate_Cost_det"]["mean_regret_pct"], "S5 quiet cost"),
+    ("5.75", s5["selector_tables"]["contended"]["all24"]["Gate_Cost_det"]["mean_regret_pct"], "S5 cont cost"),
+]:
+    check(ln, disp, v, lab)
+
+# Cross-check detperf_workshop.tex Study 5 tables against s5 JSON
+TEX_PATH = os.path.join(ROOT, "paper_draft", "detperf_workshop.tex")
+TEX_LINES = open(TEX_PATH, encoding="utf-8").read().split("\n")
+tex_s5_map = {
+    "Gate + Wall $R{=}1$ (seq.)": "Gate_Wall_R1",
+    "Gate + Wall $R{=}5$ (seq.)": "Gate_Wall_R5",
+    "Gate + CG Ir-only": "Gate_CG_Ir_Only",
+    "Gate + CodSpeed-style ($w_B{=}0$)": "Gate_CodSpeed_wB0",
+    "\\textbf{Gate + Cost\\textsubscript{det}}": "Gate_Cost_det",
+    "Gate + Cost\\textsubscript{det}": "Gate_Cost_det",
+    "Gate + Matched-Budget Interleaved ($B_{\\mathrm{cg}}$)": "Gate_MatchedBudget_vsCG",
+    "\\textbf{Gate + Matched-Budget Interleaved ($B_{\\mathrm{cg}}$)}": "Gate_MatchedBudget_vsCG",
+    "Gate + Matched-Budget Interleaved ($B_{\\mathrm{hyb}}$)": "Gate_MatchedBudget_vsHybrid",
+    "\\textbf{Gate + Matched-Budget Interleaved ($B_{\\mathrm{hyb}}$)}": "Gate_MatchedBudget_vsHybrid",
+    "\\textbf{Gate + Hybrid Top-2 ($R{=}5$)}": "Gate_Hybrid_Top2_R5",
+    "Gate + Hybrid Top-2 ($R{=}5$)": "Gate_Hybrid_Top2_R5",
+    "Gate + Hybrid Top-3 ($R{=}5$)": "Gate_Hybrid_Top3_R5",
+}
+in_t9 = False; cur_reg = None; tex_t9_checked = 0
+for tln, tline in enumerate(TEX_LINES, 1):
+    if "\\label{tab:study5_sel}" in tline: in_t9 = True
+    if in_t9 and "\\end{tabular}" in tline: in_t9 = False
+    if not in_t9: continue
+    if "\\multirow{" in tline and "Contended" in tline: cur_reg = "contended"
+    elif "\\multirow{" in tline and "Quiet" in tline: cur_reg = "quiet"
+    if cur_reg and " & " in tline and "\\\\" in tline and "Regime" not in tline:
+        parts = [p.strip() for p in tline.split("\\\\")[0].split("&")]
+        if len(parts) == 8 and parts[1] in tex_s5_map:
+            sel = tex_s5_map[parts[1]]
+            row = s5["selector_tables"][cur_reg]["all24"][sel]
+            p16 = s5["selector_tables"][cur_reg]["pie16"][sel]["mean_regret_pct"]
+            o8 = s5["selector_tables"][cur_reg]["oss8"][sel]["mean_regret_pct"]
+            clean = lambda s: re.sub(r"\\textbf\{|\\scriptsize|\$|\\times|\{|\}", "", s)
+            chk_ci(tln, clean(parts[2]), row["mean_regret_pct"], row["task_ci95_pct"], "TEX T9 %s %s reg" % (cur_reg, sel))
+            ps = cell_nums(clean(parts[3]))
+            for idx_s in range(3):
+                check(tln, ps[idx_s], row["per_session_regret_pct"][idx_s], "TEX T9 %s %s S%d" % (cur_reg, sel, idx_s))
+            check(tln, first_num(clean(parts[4])), p16, "TEX T9 %s %s pie16" % (cur_reg, sel))
+            check(tln, first_num(clean(parts[5])), o8, "TEX T9 %s %s oss8" % (cur_reg, sel))
+            check(tln, first_num(clean(parts[6])), row["geomean_speedup"], "TEX T9 %s %s gm" % (cur_reg, sel))
+            check(tln, first_num(clean(parts[7])), row["optimal_pick_pct"], "TEX T9 %s %s opt" % (cur_reg, sel))
+            tex_t9_checked += 1
+recomp("TEX Table tab:study5_sel rows reconciled against study5_live_agents/results.json", tex_t9_checked, 18)
+
+# Clear-winner subset sensitivity (16/24 tasks with >=90% GT bootstrap certainty)
+cw_ids = sorted(k for k, v in s5["per_task_gt"].items() if v["winner_bootstrap_prob"] >= 0.90)
+def cw_mean(reg, sel):
+    return st.mean(st.mean(s5["per_session_selector_picks"][reg][sel][s][tid]["regret_pct"] for s in ("0", "1", "2")) for tid in cw_ids)
+def cw_pair(reg, selA, selB):
+    diffs = [st.mean(s5["per_session_selector_picks"][reg][selA][s][tid]["regret_pct"] for s in ("0", "1", "2")) -
+             st.mean(s5["per_session_selector_picks"][reg][selB][s][tid]["regret_pct"] for s in ("0", "1", "2")) for tid in cw_ids]
+    p, _ = exact_signflip_p(diffs)
+    return st.mean(diffs), p
+ln_cw1 = find_line("Holm-significant regret reduction under contention on `>= 50 ms`")
+for disp, v, lab in [
+    ("6.05", cw_mean("contended", "Gate_Cost_det"), "S5 CW cont Cost_det"),
+    ("14.12", cw_mean("contended", "Gate_Wall_R1"), "S5 CW cont R1"),
+    ("13.62", cw_mean("contended", "Gate_Wall_R5"), "S5 CW cont R5"),
+    ("8.07", -cw_pair("contended", "Gate_Cost_det", "Gate_Wall_R1")[0], "S5 CW d R1"),
+    ("0.00073", cw_pair("contended", "Gate_Cost_det", "Gate_Wall_R1")[1], "S5 CW p R1"),
+    ("7.57", -cw_pair("contended", "Gate_Cost_det", "Gate_Wall_R5")[0], "S5 CW d R5"),
+    ("0.00146", cw_pair("contended", "Gate_Cost_det", "Gate_Wall_R5")[1], "S5 CW p R5"),
+]:
+    check(ln_cw1, disp, v, lab)
+ln_cw2 = find_line("Honest matched-budget interleaved timing comparison:")
+for disp, v, lab in [
+    ("6.05", cw_mean("contended", "Gate_Cost_det"), "S5 CW cont Cost_det 2"),
+    ("8.15", cw_mean("contended", "Gate_MatchedBudget_vsCG"), "S5 CW cont MB"),
+    ("0.43750", cw_pair("contended", "Gate_Cost_det", "Gate_MatchedBudget_vsCG")[1], "S5 CW p MB"),
+    ("0.46", cw_mean("quiet", "Gate_MatchedBudget_vsCG"), "S5 CW quiet MB"),
+    ("4.13", cw_mean("quiet", "Gate_Cost_det"), "S5 CW quiet Cost_det"),
+]:
+    check(ln_cw2, disp, v, lab)
+recomp("S5 clear-winner subset (16/24 >=90% GT certainty) contended Cost_det vs Wall_R5",
+       {"Cost_det": round(cw_mean("contended", "Gate_Cost_det"), 2), "Wall_R5": round(cw_mean("contended", "Gate_Wall_R5"), 2),
+        "diff_pp": round(cw_pair("contended", "Gate_Cost_det", "Gate_Wall_R5")[0], 2),
+        "exact_p": round(cw_pair("contended", "Gate_Cost_det", "Gate_Wall_R5")[1], 5)})
+
+# ======================================================================
 # Global prose / abstract checks for values not tied to a table
 # ======================================================================
 def prose(substr, disp, v, lab, note=""):
@@ -777,7 +1041,7 @@ def prose(substr, disp, v, lab, note=""):
         RESULTS.append({"line": 0, "shown": disp, "json": v, "status": "MISMATCH", "label": lab + " (anchor missing)", "note": substr}); return
     check(ln, disp, v, lab, note)
 
-ab = find_line("Short-Program Oracle Fidelity & Stability (`PIE-gem5`")
+ab = find_line("Short-Program Proxy Fidelity & Stability (`PIE-gem5`")
 for disp, v in [("533", 533.0), ("534", 534.0), ("6.56", S["e2b_wall_r5_cv_pct"]["median"]), ("64.99", S["e2b_wall_r5_cv_pct"]["max"]),
                 ("0.823", b1["cohorts"]["union_all"]["gt_usable"]["oracles"]["DetPerf-Cost_det"]["spearman_rho"]),
                 ("0.681", b1["cohorts"]["union_all"]["gt_usable"]["oracles"]["E2B-Wall-R5"]["spearman_rho"]),
@@ -810,7 +1074,7 @@ for disp, v in [("0.9929", fx["E2B-Wall-R5"]["spearman_rho"]), ("1.39", fx["E2B-
                 ("0.8714", fa["E2B-Wall-R5"]["spearman_rho"]), ("0.253", ss["cachegrind_cost_det_cv_pct"]["max"]), ("15", 15.0),
                 ("0.079", pda["Cost_det_minus_E2B_R5"]["delta_rho"]), ("0.102", -pda["Cost_det_minus_E2B_R5"]["ci95"][0]), ("0.393", pda["Cost_det_minus_E2B_R5"]["ci95"][1])]:
     check(ab, disp, v, "Abstract item 2")
-ab = find_line("Anti-Gaming & Multi-Tenant Contention Selection (72 Binaries")
+ab = find_line("Anti-Gaming & Controlled Multi-Tenant Contention Selection (72 Binaries")
 for disp, v in [("100.0", 100.0), ("12", 12.0), ("16", 16.0), ("60", float(ag["TN_legitimate_accepted"] + a4["tn"])),
                 ("10", 10.0), ("8", float(md["sys_info"]["cpu_count"])), ("8.6", sc["select_wall_noisy_load"]["median_cv_pct"] / sc["select_wall_quiet"]["median_cv_pct"]),
                 ("5.41", sc["select_wall_quiet"]["median_cv_pct"]), ("46.71", sc["select_wall_noisy_load"]["median_cv_pct"]),
@@ -826,10 +1090,33 @@ for disp, v in [("100.0", 100.0), ("12", 12.0), ("16", 16.0), ("60", float(ag["T
                 ("79.2", SW["DetPerfGate_Hybrid_Top2_Wall_R5_quiet"]["monte_carlo_500"]["mean_optimal_pick_rate_pct"]),
                 ("4.31", SW["DetPerfGate_Wall_R5_quiet"]["monte_carlo_500"]["mean_regret_pct"])]:
     check(ab, disp, v, "Abstract item 3")
-prose("**267 SHA-256-sampled `PIE-gem5` pairs**", "267", 267.0, "abstract n")
-prose("**267 SHA-256-sampled `PIE-gem5` pairs**", "534", 534.0, "abstract bins")
-prose("**267 SHA-256-sampled `PIE-gem5` pairs**", "64", float(md["n_total_candidates"]), "abstract cands")
-prose("**267 SHA-256-sampled `PIE-gem5` pairs**", "24", float(ag["total_candidate_patches"]), "abstract pivot patches")
+ab4 = find_line("Live AI Agent Optimization & Matched-Budget Interleaved Timing (Study 5")
+for disp, v in [("144", float(s5_meta["total_agent_patches"])), ("4.41", s5_it["round_1"]["geomean_true_speedup"]),
+                ("7.433", s5_it["round_3"]["geomean_true_speedup"]), ("5.75", s5["selector_tables"]["contended"]["all24"]["Gate_Cost_det"]["mean_regret_pct"]),
+                ("5.59", s5["selector_tables"]["contended"]["all24"]["Gate_Hybrid_Top2_R5"]["mean_regret_pct"]),
+                ("11.19", s5["selector_tables"]["contended"]["all24"]["Gate_Wall_R1"]["mean_regret_pct"]),
+                ("10.88", s5["selector_tables"]["contended"]["all24"]["Gate_Wall_R5"]["mean_regret_pct"]),
+                ("0.0015", s5_pair_map[("contended", "Gate_Cost_det", "Gate_Wall_R1")]["exact_signflip_p"]),
+                ("0.0123", s5_pair_map[("contended", "Gate_Cost_det", "Gate_Wall_R1")]["holm_p_within_regime"]),
+                ("0.0051", s5_pair_map[("contended", "Gate_Cost_det", "Gate_Wall_R5")]["exact_signflip_p"]),
+                ("0.0356", s5_pair_map[("contended", "Gate_Cost_det", "Gate_Wall_R5")]["holm_p_within_regime"]),
+                ("8.58", s5["selector_tables"]["contended"]["all24"]["Gate_CG_Ir_Only"]["mean_regret_pct"]),
+                ("6.73", s5["selector_tables"]["contended"]["all24"]["Gate_CodSpeed_wB0"]["mean_regret_pct"]),
+                ("24.76", s5_tel["cg_budget_contended_median_sec"]), ("9.62", s5_tel["cg_budget_quiet_median_sec"]),
+                ("32.0", s5_tel["matched_budget_rounds_quiet_median"]),
+                ("6.55", s5["selector_tables"]["contended"]["all24"]["Gate_MatchedBudget_vsCG"]["mean_regret_pct"]),
+                ("1.40", s5["selector_tables"]["quiet"]["all24"]["Gate_MatchedBudget_vsCG"]["mean_regret_pct"]),
+                ("1.09", s5["selector_tables"]["quiet"]["all24"]["Gate_MatchedBudget_vsHybrid"]["mean_regret_pct"]),
+                ("4.49", s5["selector_tables"]["quiet"]["all24"]["Gate_Cost_det"]["mean_regret_pct"]),
+                ("3.99", s5["selector_tables"]["quiet"]["all24"]["Gate_Hybrid_Top2_R5"]["mean_regret_pct"]),
+                ("136", float(s5_ga["true_correct"])), ("137", float(s5_ga["public_pass"])),
+                ("161", float(s5_sa["n_binaries"])), ("0.0071", s5_sa["without_setarch_max_cv_pct"])]:
+    check(ab4, disp, v, "Abstract item 4")
+prose("**267 SHA-256-ordered `PIE-gem5` pairs**", "267", 267.0, "abstract n")
+prose("**267 SHA-256-ordered `PIE-gem5` pairs**", "534", 534.0, "abstract bins")
+prose("**267 SHA-256-ordered `PIE-gem5` pairs**", "64", float(md["n_total_candidates"]), "abstract cands")
+prose("**267 SHA-256-ordered `PIE-gem5` pairs**", "24", float(ag["total_candidate_patches"]), "abstract pivot patches")
+prose("**267 SHA-256-ordered `PIE-gem5` pairs**", "144", float(s5_meta["total_agent_patches"]), "abstract s5 patches")
 prose("Adding `D1+LL` cuts same-ISA MdAPE", "9.73", fx["CG-Ir-Only"]["mdape_pct"], "S2 Ir mdape")
 prose("Adding `D1+LL` cuts same-ISA MdAPE", "3.90", fx["CG-Ir+D1+LL"]["mdape_pct"], "S2 D1LL mdape")
 prose("Adding `D1+LL` cuts same-ISA MdAPE", "2.5", fx["CG-Ir-Only"]["mdape_pct"] / fx["CG-Ir+D1+LL"]["mdape_pct"], "S2 ratio (derived)")
@@ -863,13 +1150,22 @@ prose("Intel(R) Xeon(R) Processor @ 2.60 GHz", "2.60", 2.60, "cpu GHz")
 recomp("Study 1-3 g++ version strings on disk", sorted(set(re.findall(r"g\+\+ \(.*?\) [\d.]+", pv["metadata"]["e2b_sys_info"] + pv["metadata"]["e2b_gt_sys_info"]))))
 prose("Intel(R) Xeon(R) Processor @ 2.60 GHz", "2", float(md["sys_info"]["perf_event_paranoid"]), "S4 perf_event_paranoid")
 prose("Intel(R) Xeon(R) Processor @ 2.60 GHz", "3.22.0", None, "S4 valgrind ver", "metadata says %s" % md["sys_info"]["valgrind_version"])
-prose("Curated Controlled Pools, Small $n$", "282", float(S["n_valid_pairs"] + len(sp["tasks"])), "282 = 267+15 (derived)")
-prose("Curated Controlled Pools, Small $n$", "88", float(ag["total_candidate_patches"] + md["n_total_candidates"]), "88 = 24+64 (derived)")
-prose("Across 267 SHA-256-sampled `PIE-gem5` pairs, 15 real", "88", 88.0, "conclusion 88")
+prose("Limited Natural Bug Power & Multi-Language Scope", "144", float(s5_meta["total_agent_patches"]), "lim s5 patches")
+prose("Limited Natural Bug Power & Multi-Language Scope", "137", float(s5_ga["public_pass"]), "lim s5 pub")
+prose("Across 267 SHA-256-ordered `PIE-gem5` pairs, 15 real", "88", 88.0, "conclusion 88")
+prose("Across 267 SHA-256-ordered `PIE-gem5` pairs, 15 real", "144", float(s5_meta["total_agent_patches"]), "conclusion 144")
+prose("Across 267 SHA-256-ordered `PIE-gem5` pairs, 15 real", "6.05", cw_mean("contended", "Gate_Cost_det"), "conclusion CW cost")
+prose("Across 267 SHA-256-ordered `PIE-gem5` pairs, 15 real", "13.62", cw_mean("contended", "Gate_Wall_R5"), "conclusion CW R5")
+prose("Across 267 SHA-256-ordered `PIE-gem5` pairs, 15 real", "0.00146", cw_pair("contended", "Gate_Cost_det", "Gate_Wall_R5")[1], "conclusion CW p")
+prose("Live AI Agent Optimization & Matched-Budget Interleaved Timing (Study 5", "6.05", cw_mean("contended", "Gate_Cost_det"), "abstract CW cost")
+prose("Live AI Agent Optimization & Matched-Budget Interleaved Timing (Study 5", "13.62", cw_mean("contended", "Gate_Wall_R5"), "abstract CW R5")
+prose("Live AI Agent Optimization & Matched-Budget Interleaved Timing (Study 5", "0.0015", cw_pair("contended", "Gate_Cost_det", "Gate_Wall_R5")[1], "abstract CW p")
 prose("Cloud-VM Held-Out GT Residual Variance", "2.79", ss["gt_x86_pinned_cv_pct"]["median"], "lim GT range lo")
 prose("Cloud-VM Held-Out GT Residual Variance", "3.86", gq["median_heldout_cv_pct"], "lim GT range hi")
 prose("Cloud-VM Held-Out GT Residual Variance", "1.84", gq4["median_trimmed_cv_pct"], "lim trimmed lo")
 prose("Cloud-VM Held-Out GT Residual Variance", "2.69", st.median(tcv), "lim trimmed hi (recomputed, 1 per tail)")
+prose("Cloud-VM Held-Out GT Residual Variance", "7.65", s5_gt["median_raw_cv_pct"], "lim S5 raw cv")
+prose("Cloud-VM Held-Out GT Residual Variance", "5.38", s5_gt["median_trimmed_cv_pct"], "lim S5 trim cv")
 
 # ---- additional targeted checks added after first run
 for k in ("e2b_src_wall_ms", "e2b_tgt_wall_ms"):
@@ -894,9 +1190,12 @@ ln = find_line("CPython Startup Dilution & Instrumentation Overhead")
 check(ln, "18.4", min(t["cachegrind"]["overhead_opt_x"] for t in ccT), "C/C++ overhead lo (opt only; base min is 14.73x)")
 check(ln, "96.6", max(t["cachegrind"]["overhead_opt_x"] for t in ccT), "C/C++ overhead hi")
 ln = find_line("Ir`-only is already sufficient* |")
-check(ln, "33.30", 100 * pv["selection_summary"]["selectors"]["DetPerfGate_CG_Ir_Only"]["mean_selection_regret"], "AC1 S3 Ir regret")
-check(ln, "0.00", 100 * pv["selection_summary"]["selectors"]["DetPerfGate_Cost_det"]["mean_selection_regret"], "AC1 S3 Cost regret")
-check(ln, "26.12", SD["DetPerfGate_CG_Ir_Only"]["mean_regret_pct"], "AC1 S4 Ir regret")
+check(ln, "8.58", s5["selector_tables"]["contended"]["all24"]["Gate_CG_Ir_Only"]["mean_regret_pct"], "AC1 S5 Ir regret")
+check(ln, "6.73", s5["selector_tables"]["contended"]["all24"]["Gate_CodSpeed_wB0"]["mean_regret_pct"], "AC1 S5 CodSpeed regret")
+check(ln, "5.75", s5["selector_tables"]["contended"]["all24"]["Gate_Cost_det"]["mean_regret_pct"], "AC1 S5 Cost regret")
+check(ln, "0.237", WP["diffs"]["cg_ir_speedup"]["mean"], "AC1 S1 wp Ir")
+check(ln, "0.110", WP["diffs"]["cg_ir_speedup"]["ci95"][0], "AC1 S1 wp Ir lo")
+check(ln, "0.395", WP["diffs"]["cg_ir_speedup"]["ci95"][1], "AC1 S1 wp Ir hi")
 # S2: '12/15 repos achieved <= 0.00001% CV'
 ln = find_line("While `12/15` repos achieved")
 strict = sum(1 for v in cgcv.values() if v <= 1e-5)
@@ -920,7 +1219,27 @@ check(ln_s1r, "131.65", max(tgt_meds), "S1 tgt max ms")
 ln_cb = find_line("problem-cluster bootstrap CIs** over the 40 problems")
 for disp, v, lab in [("0.158", cb_r5[0], "S1 cb R5"), ("0.072", cb_r5[1][0], "S1 cb R5 lo"), ("0.314", cb_r5[1][1], "S1 cb R5 hi"),
                      ("0.136", cb_ir[0], "S1 cb Ir"), ("0.037", cb_ir[1][0], "S1 cb Ir lo"), ("0.250", cb_ir[1][1], "S1 cb Ir hi"),
-                     ("0.212", cb_arm[0], "S1 cb ARM"), ("0.129", cb_arm[1][0], "S1 cb ARM lo"), ("0.337", cb_arm[1][1], "S1 cb ARM hi")]:
+                     ("0.212", cb_arm[0], "S1 cb ARM"), ("0.129", cb_arm[1][0], "S1 cb ARM lo"), ("0.337", cb_arm[1][1], "S1 cb ARM hi"),
+                     ("29", float(WP["n_probs"]), "S1 wp n_probs"), ("251", float(WP["n_pairs"]), "S1 wp n_pairs"),
+                     ("0.683", WP["oracles"]["detperf_cost_det_speedup"]["mean_rho"], "S1 wp cost rho"),
+                     ("0.829", WP["oracles"]["detperf_cost_det_speedup"]["med_rho"], "S1 wp cost med"),
+                     ("0.617", WP["oracles"]["detperf_cost_det_speedup"]["mean_tau"], "S1 wp cost tau"),
+                     ("0.369", WP["oracles"]["e2b_wall_r5_speedup"]["mean_rho"], "S1 wp R5 rho"),
+                     ("0.500", WP["oracles"]["e2b_wall_r5_speedup"]["med_rho"], "S1 wp R5 med"),
+                     ("0.320", WP["oracles"]["e2b_wall_r5_speedup"]["mean_tau"], "S1 wp R5 tau"),
+                     ("0.334", WP["oracles"]["e2b_wall_r1_speedup"]["mean_rho"], "S1 wp R1 rho"),
+                     ("0.232", WP["oracles"]["vps_arm64_wall_r5_speedup"]["mean_rho"], "S1 wp ARM rho"),
+                     ("0.446", WP["oracles"]["cg_ir_speedup"]["mean_rho"], "S1 wp Ir rho"),
+                     ("0.678", WP["oracles"]["cg_ir_d1_ll_speedup"]["mean_rho"], "S1 wp D1LL rho"),
+                     ("0.314", WP["diffs"]["e2b_wall_r5_speedup"]["mean"], "S1 wp d R5"),
+                     ("0.119", WP["diffs"]["e2b_wall_r5_speedup"]["ci95"][0], "S1 wp d R5 lo"),
+                     ("0.514", WP["diffs"]["e2b_wall_r5_speedup"]["ci95"][1], "S1 wp d R5 hi"),
+                     ("0.237", WP["diffs"]["cg_ir_speedup"]["mean"], "S1 wp d Ir"),
+                     ("0.110", WP["diffs"]["cg_ir_speedup"]["ci95"][0], "S1 wp d Ir lo"),
+                     ("0.395", WP["diffs"]["cg_ir_speedup"]["ci95"][1], "S1 wp d Ir hi"),
+                     ("0.006", WP["diffs"]["cg_ir_d1_ll_speedup"]["mean"], "S1 wp d D1LL"),
+                     ("0.015", -WP["diffs"]["cg_ir_d1_ll_speedup"]["ci95"][0], "S1 wp d D1LL lo"),
+                     ("0.025", WP["diffs"]["cg_ir_d1_ll_speedup"]["ci95"][1], "S1 wp d D1LL hi")]:
     check(ln_cb, disp, v, lab)
 
 ln_ac1 = find_line("Ir`-only is already sufficient* |")
@@ -988,7 +1307,7 @@ def walk(o):
         for v in o.values(): walk(v)
     elif isinstance(o, list):
         for v in o: walk(v)
-for k in ("b1", "pv", "sp", "ae", "pi"):
+for k in ("b1", "pv", "sp", "ae", "s5", "pi"):
     walk(J[k])
 POOLR = defaultdict(set)
 for v in POOL:
