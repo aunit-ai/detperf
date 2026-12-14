@@ -18,11 +18,17 @@ from detperf.antigaming import (
 )
 from detperf.cost import DEFAULT_WEIGHTS, CostWeights
 from detperf.e2b_backend import E2BCachegrindRunner
+from detperf.interleaved import (
+    DetPerfHybridSelector,
+    InterleavedNativeRunner,
+    measure_interleaved,
+)
 from detperf.report import (
     build_antigaming_report,
     build_ci_report,
     build_comparison_report,
     build_profile_report,
+    build_selection_report,
     render_json,
     render_markdown,
     render_pr_comment,
@@ -217,6 +223,24 @@ def build_parser() -> argparse.ArgumentParser:
     p_cmp.add_argument("--seed-tag", default="detperf-cli-v1", help="SHA-256 seed tag for fresh inputs.")
     p_cmp.add_argument("--match-mode", choices=("normalized_text", "exact", "float_tol"), default="normalized_text")
     p_cmp.add_argument("--fail-on-gaming", action="store_true", help="Exit with code 2 if anti-gaming check fails.")
+    p_cmp.add_argument(
+        "--interleaved-rounds",
+        type=int,
+        default=0,
+        help="Optional number of randomized interleaved native timing rounds (0 disables, default: 0).",
+    )
+    p_cmp.add_argument(
+        "--interleaved-warmup",
+        type=int,
+        default=1,
+        help="Warmup rounds before interleaved native timing (default: 1).",
+    )
+    p_cmp.add_argument(
+        "--interleaved-trim",
+        type=float,
+        default=0.1,
+        help="Two-sided trim fraction for interleaved native timing (default: 0.1).",
+    )
     _add_backend_args(p_cmp)
     _add_output_args(p_cmp)
 
@@ -314,6 +338,53 @@ def build_parser() -> argparse.ArgumentParser:
     _add_backend_args(p_ci)
     _add_output_args(p_ci)
 
+    # --- select ---
+    p_sel = sub.add_parser(
+        "select",
+        help="DetPerf-Hybrid top-m selection: screen by Cost_det, rerank top-m via randomized interleaved native timing.",
+    )
+    sel_ref = p_sel.add_mutually_exclusive_group(required=True)
+    sel_ref.add_argument("--ref-source", type=Path, help="Reference C/C++ source file.")
+    sel_ref.add_argument("--ref-cmd", help="Reference command string.")
+    p_sel.add_argument("--ref-label", default=None, help="Display label for reference.")
+    p_sel.add_argument(
+        "--cand-source",
+        type=Path,
+        action="append",
+        default=[],
+        help="Candidate C/C++ source file (repeatable).",
+    )
+    p_sel.add_argument(
+        "--cand-cmd",
+        action="append",
+        default=[],
+        help="Candidate command string (repeatable).",
+    )
+    p_sel.add_argument("--compile-flags", default=None, help="Compiler flags override.")
+    p_sel.add_argument("--stdin-file", type=Path, action="append", default=[], help="Profiling/timing input file (repeatable).")
+    p_sel.add_argument("--stdin", action="append", default=[], help="Inline profiling/timing stdin (repeatable).")
+    p_sel.add_argument("--repeats", type=int, default=1, help="Cachegrind repeats per target (default: 1).")
+    p_sel.add_argument("--weights", default=None, help="Custom Cost_det weights: Ir,D1,LL,Branch.")
+    p_sel.add_argument("--top-m", type=int, default=2, help="Shortlist size retained from Cost_det ranking (default: 2).")
+    p_sel.add_argument(
+        "--interleaved-rounds",
+        type=int,
+        default=5,
+        help="Randomized interleaved native timing rounds for top-m reranking (default: 5).",
+    )
+    p_sel.add_argument("--interleaved-warmup", type=int, default=1, help="Warmup rounds before native timing (default: 1).")
+    p_sel.add_argument("--interleaved-trim", type=float, default=0.1, help="Two-sided trim fraction for native timing (default: 0.1).")
+    p_sel.add_argument("--rank-by", choices=("median", "trimmed"), default="median", help="Native timing statistic for final ranking.")
+    p_sel.add_argument("--check-antigaming", action="store_true", help="Run differential anti-gaming gate before Cost_det screening.")
+    p_sel.add_argument("--public-input", type=Path, action="append", default=[], help="Public test input file (repeatable).")
+    p_sel.add_argument("--fresh-input", type=Path, action="append", default=[], help="Fresh test input file (repeatable).")
+    p_sel.add_argument("--auto-fresh-int-array", type=int, default=0, help="Generate deterministic SHA-256 integer-array fresh cases of base size N.")
+    p_sel.add_argument("--auto-perturb", action="store_true", help="Auto-generate perturbed fresh cases from public inputs.")
+    p_sel.add_argument("--seed-tag", default="detperf-select-v1", help="SHA-256 seed tag for fresh inputs and interleaved ordering.")
+    p_sel.add_argument("--match-mode", choices=("normalized_text", "exact", "float_tol"), default="normalized_text")
+    _add_backend_args(p_sel)
+    _add_output_args(p_sel)
+
     # --- report ---
     p_rep = sub.add_parser("report", help="Render a saved DetPerf JSON report into Markdown.")
     p_rep.add_argument("input_json", type=Path, help="Path to a DetPerf JSON report file.")
@@ -405,7 +476,27 @@ def _cmd_compare(args: argparse.Namespace) -> int:
             antigaming=ag_res,
         )
 
-    report = build_comparison_report(cmp_res)
+    interleaved_res = None
+    if args.interleaved_rounds > 0:
+        use_file = (
+            args.stdin_file[0]
+            if (len(args.stdin_file) == 1 and not args.stdin)
+            else None
+        )
+        interleaved_res = measure_interleaved(
+            ref,
+            cand,
+            inputs=None if use_file is not None else inputs,
+            stdin_file=use_file,
+            rounds=args.interleaved_rounds,
+            warmup_rounds=args.interleaved_warmup,
+            trim_fraction=args.interleaved_trim,
+            seed_tag=args.seed_tag,
+            disable_aslr=not args.keep_aslr,
+            timeout_seconds=min(args.timeout, 60.0),
+        )
+
+    report = build_comparison_report(cmp_res, interleaved=interleaved_res)
     _emit_report(report, args.format, args.json_out, args.md_out)
     if args.fail_on_gaming and not cmp_res.verified:
         return 2
@@ -581,6 +672,107 @@ def _cmd_ci(args: argparse.Namespace) -> int:
     return exit_code
 
 
+def _cmd_select(args: argparse.Namespace) -> int:
+    weights = _parse_weights(args.weights)
+    ref = _make_target(
+        source=args.ref_source,
+        cmd=args.ref_cmd,
+        label=args.ref_label or "reference",
+        compile_flags=args.compile_flags,
+    )
+
+    candidates: List[ExecutionTarget] = []
+    used_labels: set[str] = set()
+
+    def _unique_label(base: str) -> str:
+        if base not in used_labels:
+            used_labels.add(base)
+            return base
+        idx = 2
+        while f"{base}_{idx}" in used_labels:
+            idx += 1
+        lbl = f"{base}_{idx}"
+        used_labels.add(lbl)
+        return lbl
+
+    for src in args.cand_source:
+        lbl = _unique_label(Path(src).stem)
+        candidates.append(
+            _make_target(source=src, cmd=None, label=lbl, compile_flags=args.compile_flags)
+        )
+    for idx, cmd_str in enumerate(args.cand_cmd, start=1):
+        lbl = _unique_label(f"cand_cmd_{idx}")
+        candidates.append(_make_target(source=None, cmd=cmd_str, label=lbl))
+
+    if not candidates:
+        raise ValueError("detperf select requires at least one --cand-source or --cand-cmd.")
+
+    inputs = _load_inputs(args.stdin_file, args.stdin)
+    use_file = (
+        args.stdin_file[0]
+        if (len(args.stdin_file) == 1 and not args.stdin)
+        else None
+    )
+
+    pub_cases: List[TestCase] = []
+    fresh_cases: List[TestCase] = []
+    if args.check_antigaming:
+        pub_cases = _load_cases_from_files(args.public_input, "public")
+        fresh_cases = _load_cases_from_files(args.fresh_input, "fresh")
+        if args.auto_fresh_int_array > 0:
+            fresh_cases.extend(
+                generate_integer_array_cases(
+                    seed_tag=args.seed_tag,
+                    base_size=args.auto_fresh_int_array,
+                )
+            )
+        if not pub_cases and inputs:
+            pub_cases = [
+                TestCase(name=f"public_{i + 1}", split="public", stdin=txt)
+                for i, txt in enumerate(inputs)
+            ]
+
+    iv_runner = InterleavedNativeRunner(
+        disable_aslr=not args.keep_aslr,
+        default_rounds=args.interleaved_rounds,
+        warmup_rounds=args.interleaved_warmup,
+        trim_fraction=args.interleaved_trim,
+        seed_tag=args.seed_tag,
+    )
+
+    with _make_runner(args) as cg_runner:
+        selector = DetPerfHybridSelector(
+            cachegrind_runner=cg_runner,
+            interleaved_runner=iv_runner,
+            top_m=args.top_m,
+            cachegrind_repeats=args.repeats,
+            interleaved_rounds=args.interleaved_rounds,
+            warmup_rounds=args.interleaved_warmup,
+            trim_fraction=args.interleaved_trim,
+            rank_by=args.rank_by,
+            weights=weights,
+            match_mode=args.match_mode,  # type: ignore[arg-type]
+            check_timeout_seconds=min(args.timeout, 60.0),
+            profile_timeout_seconds=args.timeout,
+            native_timeout_seconds=min(args.timeout, 60.0),
+            seed_tag=args.seed_tag,
+        )
+        res = selector.select(
+            ref,
+            candidates,
+            inputs=None if use_file is not None else inputs,
+            stdin_file=use_file,
+            public_cases=pub_cases if args.check_antigaming else None,
+            fresh_cases=fresh_cases if args.check_antigaming else None,
+            auto_perturb_public=args.auto_perturb,
+            seed_tag=args.seed_tag,
+        )
+
+    report = build_selection_report(res)
+    _emit_report(report, args.format, args.json_out, args.md_out)
+    return 0 if res.selected_label is not None else 2
+
+
 def _cmd_report(args: argparse.Namespace) -> int:
     data = json.loads(Path(args.input_json).read_text(encoding="utf-8"))
     md = render_markdown(data)
@@ -605,6 +797,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             return _cmd_check(args)
         if args.subcommand == "ci":
             return _cmd_ci(args)
+        if args.subcommand == "select":
+            return _cmd_select(args)
         if args.subcommand == "report":
             return _cmd_report(args)
         parser.error(f"Unknown subcommand: {args.subcommand}")

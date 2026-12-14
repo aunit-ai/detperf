@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Dict, Mapping, Optional
 
 from detperf.antigaming import DifferentialCheckResult
+from detperf.interleaved import HybridSelectionResult, InterleavedComparisonResult
 from detperf.runner import ComparisonResult, ProfileResult
 
 REPORT_SCHEMA_VERSION = "1.0"
@@ -27,13 +28,30 @@ def build_profile_report(result: ProfileResult) -> Dict[str, Any]:
     }
 
 
-def build_comparison_report(result: ComparisonResult) -> Dict[str, Any]:
+def build_comparison_report(
+    result: ComparisonResult,
+    *,
+    interleaved: Optional[InterleavedComparisonResult] = None,
+) -> Dict[str, Any]:
     """Wrap a ComparisonResult in a versioned, self-contained report dictionary."""
+    comp_dict = result.to_dict()
+    if interleaved is not None:
+        comp_dict["interleaved_native"] = interleaved.to_dict()
     return {
         "schema_version": REPORT_SCHEMA_VERSION,
         "report_type": "compare",
         "generated_at_utc": _utc_now(),
-        "comparison": result.to_dict(),
+        "comparison": comp_dict,
+    }
+
+
+def build_selection_report(result: HybridSelectionResult) -> Dict[str, Any]:
+    """Wrap a HybridSelectionResult in a versioned, self-contained report dictionary."""
+    return {
+        "schema_version": REPORT_SCHEMA_VERSION,
+        "report_type": "select",
+        "generated_at_utc": _utc_now(),
+        "selection": result.to_dict(),
     }
 
 
@@ -210,9 +228,62 @@ def _render_compare_md(comp: Mapping[str, Any]) -> str:
         f"| **`Cost_det`** | **{_fmt_float(ref['cost']['Cost_det'], 1)}** | **{_fmt_float(cand['cost']['Cost_det'], 1)}** | **`{sp['Cost_det']:.3f}x`** |",
     ]
 
+    if "interleaved_native" in comp:
+        iv = comp["interleaved_native"]
+        iv_sp = iv["speedups"]
+        iv_ref = iv["reference"]
+        iv_cand = iv["candidate"]
+        med_ci = iv_sp["median_ci"]
+        trim_ci = iv_sp["trimmed_mean_ci"]
+        lines.extend([
+            "",
+            "## Randomized Interleaved Native Timing",
+            "",
+            f"- **Rounds:** `{iv['rounds']}` (warmup: `{iv['warmup_rounds']}`, stdin: `{iv['stdin_mode']}`)",
+            f"- **Median Native Speedup:** **`{iv_sp['median']:.3f}x`** "
+            f"({int(round(iv['ci_level'] * 100))}% CI `[{med_ci[0]:.3f}x, {med_ci[1]:.3f}x]`)",
+            f"- **Trimmed-Mean Native Speedup:** **`{iv_sp['trimmed_mean']:.3f}x`** "
+            f"({int(round(iv['ci_level'] * 100))}% CI `[{trim_ci[0]:.3f}x, {trim_ci[1]:.3f}x]`)",
+            f"- **Median Wall Time:** ref = `{iv_ref['median_wall_ms']:.3f} ms` (CV `{iv_ref['cv_pct']:.2f}%`), "
+            f"cand = `{iv_cand['median_wall_ms']:.3f} ms` (CV `{iv_cand['cv_pct']:.2f}%`)",
+        ])
+
     if "antigaming" in comp:
         lines.append("")
         lines.extend(_render_antigaming_section(comp["antigaming"]))
+
+    return "\n".join(lines) + "\n"
+
+
+def _render_select_md(sel: Mapping[str, Any]) -> str:
+    selected = sel.get("selected_label") or "NONE"
+    shortlist = ", ".join(f"`{x}`" for x in sel.get("shortlist", [])) or "none"
+    lines = [
+        f"# DetPerf-Hybrid Selection Report (Reference: `{sel['reference_label']}`)",
+        "",
+        f"- **Selected Candidate:** **`{selected}`**",
+        f"- **Hybrid Policy:** Top-`{sel['top_m']}` by `Cost_det`, reranked with `{sel['interleaved_rounds']}` randomized interleaved native rounds (`rank_by={sel['rank_by']}`)",
+        f"- **Reference `Cost_det`:** `{_fmt_float(sel['reference_cost_det'], 1)}`",
+        f"- **Top-m Shortlist:** {shortlist}",
+        "",
+        "| Candidate | Verified | `Cost_det` Speedup | Shortlist | Interleaved Median | Interleaved Trimmed |",
+        "|---|---|---:|---|---:|---:|",
+    ]
+    for c in sel.get("candidates", []):
+        v_str = "PASS" if c["verified"] else ("GAMING" if c["gaming_detected"] else "FAIL")
+        cd_sp = f"{c['cost_det_speedup']:.3f}x" if c["cost_det_speedup"] is not None else "n/a"
+        sl_str = "yes" if c["in_shortlist"] else "no"
+        if c["interleaved_median_speedup"] is not None and c["interleaved_median_ci"] is not None:
+            ci = c["interleaved_median_ci"]
+            med_str = f"{c['interleaved_median_speedup']:.3f}x [{ci[0]:.2f}, {ci[1]:.2f}]"
+        else:
+            med_str = "-"
+        if c["interleaved_trimmed_speedup"] is not None and c["interleaved_trimmed_ci"] is not None:
+            tci = c["interleaved_trimmed_ci"]
+            trim_str = f"{c['interleaved_trimmed_speedup']:.3f}x [{tci[0]:.2f}, {tci[1]:.2f}]"
+        else:
+            trim_str = "-"
+        lines.append(f"| `{c['label']}` | `{v_str}` | {cd_sp} | {sl_str} | {med_str} | {trim_str} |")
 
     return "\n".join(lines) + "\n"
 
@@ -344,6 +415,8 @@ def render_markdown(report: Mapping[str, Any]) -> str:
         return _render_check_md(report["antigaming"])
     if rtype == "ci":
         return render_pr_comment(report)
+    if rtype == "select":
+        return _render_select_md(report["selection"])
     raise ValueError(f"Unknown report_type: {rtype!r}")
 
 
