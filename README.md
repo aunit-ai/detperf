@@ -197,7 +197,7 @@ Prefer a composite action over wiring the CLI by hand? The root [`action.yml`](a
     cand-source: src/solver.cpp
 ```
 
-`@main` tracks the latest commit; pin to a release tag once a release ships `action.yml` (the existing `v0.1.0` tag predates it). Optional inputs: `stdin-file`, `public-input`, `auto-fresh-int-array` (default `256`), `max-regression-pct` (default `2.0`), `baseline-cmd` / `cand-cmd` for non-C++ targets, and `extra-args`. Outputs: `exit-code`, `report` (Markdown PR comment path), and `json`.
+`@main` tracks the latest commit; pin to a release tag once a release ships `action.yml` (the existing `v0.1.0` tag predates it). The caller must supply a baseline and a candidate (source or command). `extra-args` is split on whitespace. Optional inputs: `stdin-file`, `public-input`, `auto-fresh-int-array` (default `256`), `max-regression-pct` (default `2.0`), `baseline-cmd` / `cand-cmd` for non-C++ targets, and `extra-args`. Outputs: `exit-code`, `report` (Markdown PR comment path), and `json`.
 
 ### Sample GitHub Actions PR Comment Preview
 
