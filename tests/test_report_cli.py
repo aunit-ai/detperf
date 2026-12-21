@@ -18,14 +18,14 @@ EXAMPLES_DIR = Path(__file__).resolve().parents[1] / "examples"
 
 
 def test_package_and_cli_version(capsys: pytest.CaptureFixture[str]) -> None:
-    assert DETPERF_VERSION == "0.1.0"
+    assert DETPERF_VERSION == "0.1.1"
     pyproject = Path(__file__).resolve().parents[1] / "pyproject.toml"
-    assert 'version = "0.1.0"' in pyproject.read_text(encoding="utf-8")
+    assert 'version = "0.1.1"' in pyproject.read_text(encoding="utf-8")
 
     with pytest.raises(SystemExit) as exc_info:
         cli_main(["--version"])
     assert exc_info.value.code == 0
-    assert capsys.readouterr().out.strip() == "detperf 0.1.0"
+    assert capsys.readouterr().out.strip() == "detperf 0.1.1"
 
 
 def test_e2b_api_key_loader_and_redaction(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
