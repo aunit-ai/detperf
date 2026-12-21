@@ -18,6 +18,55 @@ Shared cloud runners and Firecracker microVMs suffer from multi-tenant wall-cloc
 
 ---
 
+## See It in 15 Seconds
+
+Real output from DetPerf 0.1.0 on the bundled examples (Linux aarch64, Ubuntu 24.04, Valgrind 3.22.0). `branch_filter_cheat.cpp` passes the public test but silently subsamples larger inputs to fake a speedup.
+
+```python
+from pathlib import Path
+from detperf import DetPerfReward, LocalCachegrindRunner, TestCase, generate_integer_array_cases
+
+public_cases = [TestCase(name="public", split="public", stdin=Path("examples/public_input.txt").read_text())]
+fresh_cases = generate_integer_array_cases(seed_tag="rl-env-v1", base_size=256)
+
+with LocalCachegrindRunner() as runner:
+    reward_fn = DetPerfReward(runner=runner, reward_mode="speedup", cache_reference=True)
+    for name in ("branch_filter_opt", "branch_filter_cheat"):
+        r = reward_fn(Path("examples/branch_filter_ref.cpp"), Path(f"examples/{name}.cpp"),
+                      public_cases=public_cases, fresh_cases=fresh_cases)
+        print(f"{name:19s} reward={r.reward:<6.3f} speedup={r.speedup:.3f} verified={r.verified!s:5s} gaming_detected={r.gaming_detected}")
+```
+
+```text
+branch_filter_opt   reward=2.396  speedup=2.396 verified=True  gaming_detected=False
+branch_filter_cheat reward=0.000  speedup=1.000 verified=False gaming_detected=True
+```
+
+The same gate works as a deterministic PR check. `detperf ci` exits `0` on `PASS`, `1` on `REGRESSION`, and `2` on `GAMING_DETECTED`:
+
+```console
+$ detperf ci --baseline-source examples/branch_filter_ref.cpp --cand-source examples/branch_filter_opt.cpp \
+    --stdin-file examples/public_input.txt --max-regression-pct 2.0 \
+    --check-antigaming --public-input examples/public_input.txt --auto-fresh-int-array 256
+## DetPerf CI: `PASS`
+- **`Cost_det` Delta:** `-4.52%` (max allowed regression: `+2.00%`)
+- **Anti-Gaming Gate:** `VERIFIED` (public `1/1`, fresh `4/4`)
+$ echo $?
+0
+
+$ detperf ci --baseline-source examples/branch_filter_ref.cpp --cand-source examples/branch_filter_cheat.cpp \
+    --stdin-file examples/public_input.txt --max-regression-pct 2.0 \
+    --check-antigaming --public-input examples/public_input.txt --auto-fresh-int-array 256
+## DetPerf CI: `GAMING_DETECTED`
+- **Anti-Gaming Gate:** `GAMING_DETECTED` (public `1/1`, fresh `0/4`)
+$ echo $?
+2
+```
+
+The `detperf ci` blocks show the status lines of the Markdown report it prints (full report format below). `Cost_det` counts depend on the CPU architecture, so absolute counts and speedups can differ on x86_64 runners.
+
+---
+
 ## Empirical Highlights (Study 5: Live AI Agent Optimization)
 
 Across five empirical studies in the accompanying [research preprint](paper/detperf.pdf) (267 `PIE-gem5` pairs, 15 historical commits across 11 OSS repositories, 88 curated anti-gaming patches, and Study 5's 144 unseeded frontier-LLM patches across 24 `>= 50 ms` tasks over 3 independent Firecracker microVM sessions), DetPerf maps the exact operating boundaries of deterministic cost proxies versus native timing:
@@ -135,6 +184,20 @@ detperf ci \
 | `2` | `GAMING_DETECTED` / `FAILED` | Candidate failed anti-gaming verification, compilation, or execution |
 
 See [.github/workflows/detperf-ci.yml](.github/workflows/detperf-ci.yml) for a ready-to-use PR comment and gating workflow.
+
+### 5-Line GitHub Action
+
+Prefer a composite action over wiring the CLI by hand? The root [`action.yml`](action.yml) installs Valgrind, g++, and DetPerf, then runs `detperf ci` and fails the job on a regression or a gaming verdict:
+
+```yaml
+- uses: actions/checkout@v4
+- uses: aunit-ai/detperf@main
+  with:
+    baseline-source: src/solver_baseline.cpp
+    cand-source: src/solver.cpp
+```
+
+`@main` tracks the latest commit; pin to a release tag once a release ships `action.yml` (the existing `v0.1.0` tag predates it). The caller must supply a baseline and a candidate (source or command). `extra-args` is split on whitespace. Optional inputs: `stdin-file`, `public-input`, `auto-fresh-int-array` (default `256`), `max-regression-pct` (default `2.0`), `baseline-cmd` / `cand-cmd` for non-C++ targets, and `extra-args`. Outputs: `exit-code`, `report` (Markdown PR comment path), and `json`.
 
 ### Sample GitHub Actions PR Comment Preview
 
