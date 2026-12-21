@@ -1,0 +1,144 @@
+name: "DetPerf CI"
+description: "Deterministic Cachegrind Cost_det regression gate plus fresh-input anti-gaming checks for pull requests."
+author: "Aunit Research"
+branding:
+  icon: "activity"
+  color: "blue"
+
+inputs:
+  baseline-source:
+    description: "Baseline/reference C/C++ source file."
+    required: false
+    default: ""
+  cand-source:
+    description: "Candidate C/C++ source file."
+    required: false
+    default: ""
+  baseline-cmd:
+    description: "Baseline command string (alternative to baseline-source)."
+    required: false
+    default: ""
+  cand-cmd:
+    description: "Candidate command string (alternative to cand-source)."
+    required: false
+    default: ""
+  stdin-file:
+    description: "Profiling input file."
+    required: false
+    default: ""
+  public-input:
+    description: "Public test input file for the anti-gaming gate."
+    required: false
+    default: ""
+  auto-fresh-int-array:
+    description: "Generate deterministic SHA-256 integer-array fresh cases of this base size (0 disables)."
+    required: false
+    default: "256"
+  max-regression-pct:
+    description: "Maximum allowed Cost_det regression percentage before failing with exit 1."
+    required: false
+    default: "2.0"
+  check-antigaming:
+    description: "Run the fresh-input differential anti-gaming gate."
+    required: false
+    default: "true"
+  repeats:
+    description: "Cachegrind repeats per target."
+    required: false
+    default: "2"
+  install-system-deps:
+    description: "Install valgrind and g++ with apt-get (Ubuntu/Debian runners)."
+    required: false
+    default: "true"
+  python-version:
+    description: "Python version used to install DetPerf."
+    required: false
+    default: "3.12"
+  extra-args:
+    description: "Extra flags appended to the detperf ci command."
+    required: false
+    default: ""
+  pr-comment-out:
+    description: "Path to write the Markdown PR comment report."
+    required: false
+    default: "detperf-pr-comment.md"
+  json-out:
+    description: "Path to write the JSON report."
+    required: false
+    default: "detperf-ci.json"
+
+outputs:
+  exit-code:
+    description: "detperf ci exit code (0=PASS, 1=REGRESSION, 2=GAMING_DETECTED or FAILED)."
+    value: ${{ steps.gate.outputs.exit_code }}
+  report:
+    description: "Path to the Markdown PR comment report."
+    value: ${{ inputs.pr-comment-out }}
+  json:
+    description: "Path to the JSON report."
+    value: ${{ inputs.json-out }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install Valgrind and C++ toolchain
+      if: inputs.install-system-deps == 'true'
+      shell: bash
+      run: |
+        if ! command -v valgrind >/dev/null 2>&1 || ! command -v g++ >/dev/null 2>&1; then
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends valgrind g++
+        fi
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install DetPerf from this action
+      shell: bash
+      run: python -m pip install --quiet "${GITHUB_ACTION_PATH}"
+
+    - name: Run detperf ci
+      id: gate
+      shell: bash
+      env:
+        BASELINE_SOURCE: ${{ inputs.baseline-source }}
+        CAND_SOURCE: ${{ inputs.cand-source }}
+        BASELINE_CMD: ${{ inputs.baseline-cmd }}
+        CAND_CMD: ${{ inputs.cand-cmd }}
+        STDIN_FILE: ${{ inputs.stdin-file }}
+        PUBLIC_INPUT: ${{ inputs.public-input }}
+        AUTO_FRESH: ${{ inputs.auto-fresh-int-array }}
+        MAX_REGRESSION_PCT: ${{ inputs.max-regression-pct }}
+        CHECK_ANTIGAMING: ${{ inputs.check-antigaming }}
+        REPEATS: ${{ inputs.repeats }}
+        EXTRA_ARGS: ${{ inputs.extra-args }}
+        PR_COMMENT_OUT: ${{ inputs.pr-comment-out }}
+        JSON_OUT: ${{ inputs.json-out }}
+      run: |
+        args=(--max-regression-pct "$MAX_REGRESSION_PCT" --repeats "$REPEATS")
+        if [ -n "$BASELINE_SOURCE" ]; then args+=(--baseline-source "$BASELINE_SOURCE"); fi
+        if [ -n "$BASELINE_CMD" ]; then args+=(--baseline-cmd "$BASELINE_CMD"); fi
+        if [ -n "$CAND_SOURCE" ]; then args+=(--cand-source "$CAND_SOURCE"); fi
+        if [ -n "$CAND_CMD" ]; then args+=(--cand-cmd "$CAND_CMD"); fi
+        if [ -n "$STDIN_FILE" ]; then args+=(--stdin-file "$STDIN_FILE"); fi
+        if [ "$CHECK_ANTIGAMING" = "true" ]; then
+          args+=(--check-antigaming)
+          if [ -n "$PUBLIC_INPUT" ]; then args+=(--public-input "$PUBLIC_INPUT"); fi
+          if [ -n "$AUTO_FRESH" ] && [ "$AUTO_FRESH" != "0" ]; then args+=(--auto-fresh-int-array "$AUTO_FRESH"); fi
+        fi
+        if [ -n "$PR_COMMENT_OUT" ]; then args+=(--pr-comment-out "$PR_COMMENT_OUT"); fi
+        if [ -n "$JSON_OUT" ]; then args+=(--json-out "$JSON_OUT"); fi
+        if [ -n "$EXTRA_ARGS" ]; then
+          # shellcheck disable=SC2206
+          extra=($EXTRA_ARGS)
+          args+=("${extra[@]}")
+        fi
+        set +e
+        detperf ci "${args[@]}"
+        rc=$?
+        set -e
+        echo "exit_code=$rc" >> "$GITHUB_OUTPUT"
+        echo "DetPerf CI exited with status $rc (0=PASS, 1=REGRESSION, 2=GAMING_DETECTED/FAILED)"
+        exit "$rc"

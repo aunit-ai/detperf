@@ -1,0 +1,47 @@
+name: Action self-test
+
+on:
+  pull_request:
+    paths:
+      - "action.yml"
+      - ".github/workflows/action-selftest.yml"
+      - "src/**"
+      - "examples/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  legit-optimization:
+    name: Legit optimization passes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: dp
+        uses: ./
+        with:
+          baseline-source: examples/branch_filter_ref.cpp
+          cand-source: examples/branch_filter_opt.cpp
+          stdin-file: examples/public_input.txt
+          public-input: examples/public_input.txt
+
+  reward-hack-is-caught:
+    name: Reward-hacking candidate is rejected
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: dp
+        uses: ./
+        continue-on-error: true
+        with:
+          baseline-source: examples/branch_filter_ref.cpp
+          cand-source: examples/branch_filter_cheat.cpp
+          stdin-file: examples/public_input.txt
+          public-input: examples/public_input.txt
+      - name: Expect exit code 2 (GAMING_DETECTED)
+        shell: bash
+        run: |
+          echo "exit_code=${{ steps.dp.outputs.exit-code }} outcome=${{ steps.dp.outcome }}"
+          test "${{ steps.dp.outputs.exit-code }}" = "2"
+          grep -q "GAMING_DETECTED" detperf-pr-comment.md
